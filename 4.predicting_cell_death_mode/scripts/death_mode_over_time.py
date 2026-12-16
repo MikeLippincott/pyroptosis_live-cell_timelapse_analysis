@@ -216,7 +216,7 @@ def main(argv: list[str] | None = None) -> int:
     results_dir = repo_root() / "4.predicting_cell_death_mode" / "results"
     results_dir.mkdir(parents=True, exist_ok=True)
     out_path = (
-        pathlib.Path(args.output)
+        pathlib.Path(args.output).resolve()
         if args.output
         else results_dir / "death_mode_over_time.parquet"
     )
@@ -240,7 +240,13 @@ def main(argv: list[str] | None = None) -> int:
             f"{group['balanced_accuracy'].mean() - group['block_accuracy'].mean():>8.3f}"
         )
 
-    print(f"\nWrote {out_path.relative_to(repo_root())}")
+    # A path given on the command line may sit outside the repository, so
+    # relative_to would raise rather than print.
+    try:
+        shown = out_path.relative_to(repo_root())
+    except ValueError:
+        shown = out_path
+    print(f"\nWrote {shown}")
     return 0
 
 

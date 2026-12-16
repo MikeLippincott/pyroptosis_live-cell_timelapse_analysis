@@ -236,6 +236,29 @@ So the early advantage survives the confound correction, and is cleaner
 than the raw accuracies suggested. The pooled comparison fails only because
 pooling mixes this window with the late one where SYTOX works well.
 
+### It also survives module 1's proposed window
+
+Module 1 proposes cutting to timepoints 1-69, before any control drift. The
+result lives entirely inside that window, so it does not depend on any
+timepoint module 1 flagged as suspect:
+
+| Feature set | Real | Gain above own floor | Above floor | p |
+| --- | --- | --- | --- | --- |
+| HCI + SYTOX | 0.722 | +0.104 | 83% of tp | 0.0024 |
+| HCI | 0.711 | +0.079 | 83% | 0.017 |
+| shape | 0.637 | +0.015 | 58% | 0.38 |
+| SYTOX | 0.463 | **-0.094** | 17% | 0.997 |
+
+HCI minus SYTOX in gain above floor: +0.173, HCI larger at 92% of
+timepoints, p = 0.0061.
+
+Two things to read off this. First, SYTOX is still BELOW its own grouping
+floor, so it carries no death-mode information in the clean window either.
+Second, the shape advantage largely disappears (+0.069 to +0.015, p 0.15 to
+0.38), which fits the crowding confound module 1 found: the control cell
+count rises 75% over the run, and shape features notice that. The stain
+result is not explained the same way.
+
 For the next plate, scatter each treatment's replicates across the plate.
 That one change makes the three partitions different and the confound
 testable.
