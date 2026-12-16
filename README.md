@@ -177,6 +177,34 @@ Features per channel (feature-selected file):
 | Rows are well × FOV × timepoint, not well × timepoint. | "Well level" needs one more aggregation over FOVs, or FOV is kept as a technical replicate. | Open: see ANALYSIS_PLAN.md, Q-G3. |
 | Feature selection was done on all channels together. | Channel-specific feature sets (HCI-only, SYTOX-only) are subsets of a selection that saw both. This can bias the HCI vs SYTOX comparison. | Open: see ANALYSIS_PLAN.md, Q4.4. |
 
+## A limit of this plate's design
+
+Each treatment's replicate wells are adjacent: staurosporine is I2, J2, K2;
+nigericin + LPS is G3, H3, I3. Replicate identity, treatment identity and
+plate position are therefore the SAME partition of the wells, and no
+analysis of this plate can separate them.
+
+How much this matters, measured on the HCI features:
+
+| Labels | Balanced accuracy |
+| --- | --- |
+| real | 0.847 |
+| moved between treatments, replicate blocks kept | 0.724 |
+| shuffled per well, blocks broken | 0.294 |
+| plate row and column alone, no image features | 0.528 |
+
+Most of the accuracy comes from replicate wells resembling each other,
+which on this layout cannot be told apart from them being neighbours. The
+real labels add about +0.12 on top of that. Quote the +0.12, not the 0.847,
+as the part that depends on the labels being correct.
+
+The HCI-versus-SYTOX comparison is unaffected: both feature sets see the
+same wells in the same layout, so the confound cancels in the difference.
+
+For the next plate, scatter each treatment's replicates across the plate.
+That one change makes the three partitions different and the confound
+testable.
+
 ## Plate map (plate 2)
 
 | Treatment | Doses | Wells | Expected death mode |
