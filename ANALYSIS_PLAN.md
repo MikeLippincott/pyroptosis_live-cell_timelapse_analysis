@@ -191,6 +191,20 @@ Questions about **how**:
 
 ---
 
+## Measurement problems found while building (round 2)
+
+These were found by running the code, not by reading it. Each one changed a
+result.
+
+| Problem | Why it matters | Status |
+| --- | --- | --- |
+| Percent change on standardized data | The control baseline sits near zero, so a percent change explodes: module 1 reported "-516%". | Fixed: drift is reported in SD units with a linear fit. |
+| 9 features are always NaN | AreaShape_NormalizedMoment_0_0, _0_1 and _1_0 are constant by definition, so standardizing them divides by zero. copairs rejected the whole dataset. | Fixed: drop_degenerate_features removes constant and all-NaN features (63 in total). |
+| DMSO averaged into the detection curve | A negative control's reproducibility is not detection, so including it hid the contrast. | Fixed: DMSO is drawn as a floor. |
+| Accuracy measured per row | Rows of one well are not independent, so 288 rows overstate 16 wells of evidence. | Fixed: a per-well majority vote is reported beside it. |
+| **Per-well accuracy saturates** | With 16 wells and 3 classes, EVERY feature set scores 1.000 over the full timelapse, SYTOX and shape included. The measure cannot rank them. | Fixed: scored per timepoint instead, where early timepoints are hard. |
+| cosine distance ignores magnitude | A treatment that scales every feature equally is invisible to mAP. | Documented, with the distance made a parameter. |
+
 ## Next step
 
 Answer the blockers: Q-G1, Q-G3, Q1.1, Q1.5, Q2.1, Q3.1, Q3.5, Q3.6, Q4.1, Q4.4.

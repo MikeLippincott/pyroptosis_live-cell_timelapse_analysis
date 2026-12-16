@@ -1,0 +1,167 @@
+"""Plot death-mode accuracy per timepoint, one line per feature set.
+
+Scored over the whole timelapse, every feature set reaches a per-well
+accuracy of 1.000, so the measure cannot rank them. Per timepoint the
+ceiling is gone: the feature set that is accurate at EARLY timepoints is the
+one that reads the death mode first.
+
+Run:
+    python 4.predicting_cell_death_mode/scripts/plot_death_mode_over_time.py
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+
+import matplotlib.pyplot as plt  # noqa: E402
+import pandas as pd  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from utils.config import load_config, repo_root  # noqa: E402
+
+FEATURE_SET_LABELS = {
+    "hci": "HCI",
+    "single_marker": "SYTOX",
+    "hci_and_single_marker": "HCI + SYTOX",
+    "shape": "shape only",
+}
+
+FEATURE_SET_COLOURS = {
+    "hci": "#4c72b0",
+    "single_marker": "#c44e52",
+    "hci_and_single_marker": "#55a868",
+    "shape": "#937860",
+}
+
+
+def first_sustained_crossing(
+    curve: pd.DataFrame, threshold: float, consecutive: int = 2
+) -> int | None:
+    """Return the first timepoint from which the curve stays above a level.
+
+    The crossing must hold for several scored timepoints in a row, so one
+    lucky timepoint cannot claim an early detection.
+
+    Args:
+        curve: Rows with Metadata_Time and balanced_accuracy, sorted by time.
+        threshold: Accuracy to reach.
+        consecutive: How many scored timepoints in a row must exceed it.
+
+    Returns:
+        The timepoint, or None when the curve never sustains it.
+    """
+    above = (curve["balanced_accuracy"] >= threshold).to_numpy()
+    times = curve["Metadata_Time"].to_numpy()
+    run = 0
+    for index, is_above in enumerate(above):
+        run = run + 1 if is_above else 0
+        if run >= consecutive:
+            return int(times[index - consecutive + 1])
+    return None
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    """Parse the command line arguments."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--threshold",
+        type=float,
+        default=0.8,
+        help="Accuracy used to report when each feature set first detects.",
+    )
+    parser.add_argument(
+        "--smooth",
+        type=int,
+        default=3,
+        help="Rolling median width, to damp single-timepoint noise.",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Draw the per-timepoint accuracy figure."""
+    args = parse_args(argv)
+    config = load_config()
+
+    results_path = (
+        repo_root() / "4.predicting_cell_death_mode" / "results" /
+        "death_mode_over_time.parquet"
+    )
+    if not results_path.is_file():
+        raise FileNotFoundError(
+            f"{results_path} not found. Run death_mode_over_time.py first."
+        )
+    results = pd.read_parquet(results_path)
+
+    fig, axis = plt.subplots(figsize=(8.5, 5))
+
+    print(
+        f"First timepoint holding balanced accuracy >= {args.threshold} "
+        f"for {2} scored timepoints:"
+    )
+    for feature_set, group in results.groupby("feature_set"):
+        curve = group.sort_values("Metadata_Time").copy()
+        curve["balanced_accuracy"] = (
+            curve["balanced_accuracy"]
+            .rolling(args.smooth, center=True, min_periods=1)
+            .median()
+        )
+        axis.plot(
+            curve["Metadata_Time"],
+            curve["balanced_accuracy"],
+            color=FEATURE_SET_COLOURS.get(feature_set, "grey"),
+            label=FEATURE_SET_LABELS.get(feature_set, feature_set),
+            linewidth=1.8,
+        )
+        crossing = first_sustained_crossing(curve, args.threshold)
+        print(
+            f"  {FEATURE_SET_LABELS.get(feature_set, feature_set):<16}"
+            f"{crossing if crossing is not None else 'never'}"
+        )
+
+    # The shuffled-label null, averaged over feature sets: the floor.
+    null_curve = (
+        results.groupby("Metadata_Time")["null_accuracy"].mean().reset_index()
+    )
+    axis.plot(
+        null_curve["Metadata_Time"],
+        null_curve["null_accuracy"],
+        color="black",
+        linestyle="--",
+        linewidth=1.2,
+        label="shuffled labels (null)",
+    )
+    axis.axhline(args.threshold, color="grey", linestyle=":", linewidth=0.8)
+
+    data_end = int(results["Metadata_Time"].max())
+    if config.window.end_timepoint < data_end:
+        axis.axvspan(
+            config.window.end_timepoint, data_end, color="grey", alpha=0.15
+        )
+
+    axis.set_xlabel("timepoint")
+    axis.set_ylabel("balanced accuracy (leave-one-well-out, 16 wells)")
+    axis.set_title(
+        "When does each feature set identify the death mode?\n"
+        f"window: {config.window.label()}"
+    )
+    axis.legend(frameon=False, fontsize=9)
+    fig.tight_layout()
+
+    figures_dir = repo_root() / "4.predicting_cell_death_mode" / "figures"
+    figures_dir.mkdir(parents=True, exist_ok=True)
+    out_path = figures_dir / "death_mode_over_time.png"
+    fig.savefig(out_path, dpi=150)
+    print(f"\nWrote {out_path.relative_to(repo_root())}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

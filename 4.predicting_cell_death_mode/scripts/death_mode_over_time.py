@@ -1,0 +1,197 @@
+"""When does each feature set first identify the death mode?
+
+Why this script exists. Scoring the whole timelapse at once gives a per-well
+accuracy of 1.000 for EVERY feature set, SYTOX and shape included. With 16
+wells and 3 classes the measure saturates, so it cannot rank the feature
+sets. Scoring one timepoint at a time removes the ceiling: early timepoints
+are genuinely hard, so the feature set that succeeds there is the one that
+reads the death mode first.
+
+At each timepoint there are 16 labelled wells, one row each. The model is
+fitted leave-one-well-out on those 16 rows, which makes the timepoint an
+honest, independent test: no row of the held-out well is in training, and
+no other timepoint leaks in either.
+
+Run:
+    python 4.predicting_cell_death_mode/scripts/death_mode_over_time.py
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from sklearn.metrics import balanced_accuracy_score
+from sklearn.model_selection import LeaveOneGroupOut
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from train_death_mode import FEATURE_SETS, build_model  # noqa: E402
+
+from utils.config import load_config, repo_root  # noqa: E402
+from utils.data_loading import (  # noqa: E402
+    TREATMENT_COLUMNS,
+    aggregate_fovs,
+    drop_degenerate_features,
+    feature_columns,
+    feature_sets,
+    list_columns,
+    load_profiles,
+)
+from utils.labels import add_treatment_columns  # noqa: E402
+from utils.splits import WellSplit, add_split_column  # noqa: E402
+
+
+def score_one_timepoint(
+    at_time: pd.DataFrame,
+    features: list[str],
+    seed: int,
+    shuffle_labels: bool = False,
+) -> float:
+    """Return the leave-one-well-out balanced accuracy at one timepoint.
+
+    Args:
+        at_time: One row per well, at a single timepoint.
+        features: Feature columns.
+        seed: Random seed.
+        shuffle_labels: Permute the labels, to build a null.
+
+    Returns:
+        Balanced accuracy, or nan when a class has too few wells to score.
+    """
+    labels = at_time["Metadata_death_mode"].to_numpy()
+    if shuffle_labels:
+        labels = np.random.default_rng(seed).permutation(labels)
+
+    # Every class needs at least 2 wells: one to train on, one to hold out.
+    _, counts = np.unique(labels, return_counts=True)
+    if counts.min() < 2:
+        return float("nan")
+
+    X = at_time[features].to_numpy(dtype=float)
+    groups = at_time["Metadata_Well"].to_numpy()
+
+    predictions = np.empty_like(labels)
+    for train_index, test_index in LeaveOneGroupOut().split(X, labels, groups):
+        # A fold that loses a whole class cannot be scored fairly, but
+        # dropping it would bias the result, so train on what remains.
+        model = build_model(seed)
+        model.fit(X[train_index], labels[train_index])
+        predictions[test_index] = model.predict(X[test_index])
+
+    return float(balanced_accuracy_score(labels, predictions))
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    """Parse the command line arguments."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--profile",
+        default="normalized",
+        choices=["normalized", "feature_selected"],
+        help="Which profile file to read.",
+    )
+    parser.add_argument(
+        "--time-step",
+        type=int,
+        default=8,
+        help="Score every Nth timepoint.",
+    )
+    parser.add_argument("--seed", type=int, default=0, help="Random seed.")
+    parser.add_argument(
+        "--null-repeats",
+        type=int,
+        default=5,
+        help="Shuffled-label runs per timepoint, to build a null curve.",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Score every feature set at every timepoint and write the curves."""
+    args = parse_args(argv)
+    config = load_config()
+
+    split = WellSplit.from_json(repo_root() / "config" / "well_split.json")
+
+    print(f"Profile:   {args.profile}")
+    print(f"Window:    {config.window.label()}")
+    print(f"Time step: every {args.time_step} timepoint(s)")
+
+    all_columns = list_columns(config, args.profile)
+    features = feature_columns(all_columns)
+    metadata_wanted = [c for c in TREATMENT_COLUMNS if c in all_columns]
+
+    frame = load_profiles(
+        config,
+        profile=args.profile,
+        columns=features + metadata_wanted,
+        apply_window=True,
+    )
+    frame = add_treatment_columns(frame)
+    frame, features = drop_degenerate_features(frame, features)
+
+    well_level = aggregate_fovs(frame, features)
+    well_level = add_treatment_columns(well_level)
+    well_level = add_split_column(well_level, split)
+    labelled = well_level.loc[well_level["Metadata_death_mode"].notna()]
+
+    timepoints = sorted(labelled["Metadata_Time"].unique())[:: args.time_step]
+    sets = feature_sets(config, features)
+    print(
+        f"\nScoring {len(timepoints)} timepoint(s), "
+        f"{labelled['Metadata_Well'].nunique()} wells each"
+    )
+
+    records: list[dict] = []
+    for name in FEATURE_SETS:
+        feature_list = sets[name]
+        if not feature_list:
+            continue
+        print(f"  {name} ({len(feature_list)} features) ...")
+        for timepoint in timepoints:
+            at_time = labelled.loc[labelled["Metadata_Time"] == timepoint]
+            accuracy = score_one_timepoint(at_time, feature_list, args.seed)
+            null_scores = [
+                score_one_timepoint(
+                    at_time, feature_list, args.seed + repeat, shuffle_labels=True
+                )
+                for repeat in range(args.null_repeats)
+            ]
+            records.append(
+                {
+                    "feature_set": name,
+                    "Metadata_Time": int(timepoint),
+                    "balanced_accuracy": accuracy,
+                    "null_accuracy": float(np.nanmean(null_scores)),
+                }
+            )
+
+    results = pd.DataFrame(records)
+    results_dir = repo_root() / "4.predicting_cell_death_mode" / "results"
+    results_dir.mkdir(parents=True, exist_ok=True)
+    out_path = results_dir / "death_mode_over_time.parquet"
+    results.to_parquet(out_path, index=False)
+
+    print("\nMean balanced accuracy over time, by feature set")
+    print(f"  {'feature set':<24}{'overall':>9}{'early':>9}{'late':>9}{'null':>9}")
+    early = results.loc[results["Metadata_Time"] < 100]
+    late = results.loc[results["Metadata_Time"] >= 100]
+    for name, group in results.groupby("feature_set"):
+        print(
+            f"  {name:<24}{group['balanced_accuracy'].mean():>9.3f}"
+            f"{early.loc[early['feature_set'] == name, 'balanced_accuracy'].mean():>9.3f}"
+            f"{late.loc[late['feature_set'] == name, 'balanced_accuracy'].mean():>9.3f}"
+            f"{group['null_accuracy'].mean():>9.3f}"
+        )
+
+    print(f"\nWrote {out_path.relative_to(repo_root())}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
