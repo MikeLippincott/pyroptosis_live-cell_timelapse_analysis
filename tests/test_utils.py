@@ -630,3 +630,105 @@ def test_shuffled_labels_destroy_the_signal_on_average():
 
     # The real score beats the average shuffled one on separable data.
     assert real > float(np.mean(nulls))
+
+
+# -- module 3: distance and onset ----------------------------------------
+
+
+def _onset_module():
+    """Import the module 3 onset script."""
+    import sys
+    from importlib import import_module
+    from pathlib import Path
+
+    sys.path.insert(
+        0,
+        str(
+            Path(__file__).resolve().parents[1]
+            / "3.compare_sytox_to_CL"
+            / "scripts"
+        ),
+    )
+    return import_module("onset_timing")
+
+
+def test_euclidean_distance_measures_how_far():
+    import numpy as np
+
+    module = _onset_module()
+    values = np.array([[3.0, 4.0]])
+    centroids = np.array([[0.0, 0.0]])
+    expected = ((9.0 + 16.0) / 2.0) ** 0.5
+    got = module._pairwise_distance(values, centroids, "euclidean")
+    assert got[0] == pytest.approx(expected)
+
+
+def test_cosine_distance_ignores_how_far():
+    """Two points on the same ray have zero cosine distance."""
+    import numpy as np
+
+    module = _onset_module()
+    values = np.array([[2.0, 2.0], [20.0, 20.0]])
+    centroids = np.array([[1.0, 1.0], [1.0, 1.0]])
+    got = module._pairwise_distance(values, centroids, "cosine")
+    assert got == pytest.approx([0.0, 0.0], abs=1e-9)
+
+
+def test_cosine_distance_sees_a_change_of_direction():
+    import numpy as np
+
+    module = _onset_module()
+    values = np.array([[1.0, 0.0]])
+    centroids = np.array([[0.0, 1.0]])
+    # At right angles the similarity is 0, so the distance is 1.
+    got = module._pairwise_distance(values, centroids, "cosine")
+    assert got[0] == pytest.approx(1.0)
+
+
+def test_pairwise_distance_rejects_an_unknown_metric():
+    import numpy as np
+
+    module = _onset_module()
+    with pytest.raises(ValueError, match="euclidean"):
+        module._pairwise_distance(
+            np.zeros((1, 2)), np.zeros((1, 2)), "manhattan"
+        )
+
+
+def test_find_onset_needs_a_sustained_departure():
+    module = _onset_module()
+    trace = pd.DataFrame(
+        {
+            "Metadata_Time": range(1, 11),
+            "distance": [0, 0, 5, 0, 0, 5, 5, 5, 5, 5],
+            "envelope": [1] * 10,
+        }
+    )
+    # The lone spike at timepoint 3 must not count; the run starts at 6.
+    assert module.find_onset(trace, consecutive=3) == 6
+
+
+def test_find_onset_returns_none_when_a_well_never_departs():
+    module = _onset_module()
+    trace = pd.DataFrame(
+        {
+            "Metadata_Time": range(1, 6),
+            "distance": [0.1] * 5,
+            "envelope": [1.0] * 5,
+        }
+    )
+    assert module.find_onset(trace, consecutive=2) is None
+
+
+def test_control_distance_traces_needs_control_wells():
+    module = _onset_module()
+    frame = pd.DataFrame(
+        {
+            "Metadata_Well": ["C2", "D2"],
+            "Metadata_Time": [1, 1],
+            "Metadata_treatment": ["UM5856_10", "UM5856_10"],
+            "f1": [1.0, 2.0],
+        }
+    )
+    with pytest.raises(ValueError, match="No control wells"):
+        module.control_distance_traces(frame, ["f1"], baseline_timepoints=1)

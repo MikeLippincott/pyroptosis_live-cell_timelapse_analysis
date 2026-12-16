@@ -55,10 +55,48 @@ CONTROL_TREATMENT = "DMSO"
 COMPARED_SETS = ("hci", "single_marker")
 
 
+def _pairwise_distance(
+    values: np.ndarray, centroids: np.ndarray, metric: str
+) -> np.ndarray:
+    """Distance of each row from its own centroid.
+
+    Args:
+        values: One row per well, already scaled.
+        centroids: The centroid each row is measured against.
+        metric: "euclidean" compares how FAR a well has moved.
+            "cosine" compares the DIRECTION it moved in and ignores how far.
+            Module 2's mAP uses cosine, so running this module with cosine
+            tests whether the two modules disagree only because of geometry.
+
+    Returns:
+        One distance per row.
+
+    Raises:
+        ValueError: When the metric is not known.
+    """
+    if metric == "euclidean":
+        return np.sqrt(np.nanmean((values - centroids) ** 2, axis=1))
+    if metric == "cosine":
+        # Cosine distance between a well and its centroid, both as vectors
+        # from the origin of the scaled feature space.
+        dot = np.nansum(values * centroids, axis=1)
+        norms = np.sqrt(np.nansum(values**2, axis=1)) * np.sqrt(
+            np.nansum(centroids**2, axis=1)
+        )
+        # A zero-length vector has no direction, so call it maximally far.
+        with np.errstate(invalid="ignore", divide="ignore"):
+            similarity = np.where(norms > 0, dot / norms, -1.0)
+        return 1.0 - similarity
+    raise ValueError(
+        f"metric must be 'euclidean' or 'cosine', got {metric!r}"
+    )
+
+
 def control_distance_traces(
     well_level: pd.DataFrame,
     features: list[str],
     baseline_timepoints: int,
+    metric: str = "euclidean",
 ) -> pd.DataFrame:
     """Distance of every well from the control centroid, over time.
 
@@ -132,8 +170,11 @@ def control_distance_traces(
             ) / (n_controls - 1)
             centroids[is_control_now] = held_out
 
-        deltas = (values - centroids) / scale
-        distances = np.sqrt(np.nanmean(deltas**2, axis=1))
+        scaled_values = values / scale
+        scaled_centroids = centroids / scale
+        distances = _pairwise_distance(
+            scaled_values, scaled_centroids, metric
+        )
 
         records.append(
             pd.DataFrame(
@@ -180,6 +221,7 @@ def onsets_for_feature_set(
     baseline_timepoints: int,
     n_sd: float,
     consecutive: int,
+    metric: str = "euclidean",
 ) -> pd.DataFrame:
     """Compute every well's onset in one feature set's space.
 
@@ -201,7 +243,9 @@ def onsets_for_feature_set(
     Returns:
         A frame of Metadata_Well, Metadata_treatment and onset.
     """
-    traces = control_distance_traces(well_level, features, baseline_timepoints)
+    traces = control_distance_traces(
+        well_level, features, baseline_timepoints, metric
+    )
 
     # Envelope per timepoint: the control wells' own mean distance plus a
     # margin set by how much they vary among themselves right then.
@@ -255,6 +299,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         ),
     )
     parser.add_argument(
+        "--metric",
+        default="euclidean",
+        choices=["euclidean", "cosine"],
+        help=(
+            "How distance from the controls is measured. euclidean asks how "
+            "FAR a well moved; cosine asks which DIRECTION it moved in. "
+            "Module 2's mAP uses cosine, so --metric cosine tests whether "
+            "the two modules disagree only because of geometry."
+        ),
+    )
+    parser.add_argument(
         "--consecutive",
         type=int,
         default=5,
@@ -269,6 +324,7 @@ def main(argv: list[str] | None = None) -> int:
     config = load_config()
 
     print(f"Profile: {args.profile}")
+    print(f"Metric:  {args.metric}")
     print(f"Window:  {config.window.label()}")
     print(
         f"Onset rule: distance > the control envelope (control mean + "
@@ -303,6 +359,7 @@ def main(argv: list[str] | None = None) -> int:
             args.baseline_timepoints,
             args.n_sd,
             args.consecutive,
+            args.metric,
         )
         print(f"  median envelope: {result.attrs['median_envelope']:.3f}")
         n_departed = result["onset"].notna().sum()

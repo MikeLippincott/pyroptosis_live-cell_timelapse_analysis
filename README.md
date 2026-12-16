@@ -63,6 +63,34 @@ mAP(HCI) - mAP(SYTOX), treated conditions only:
 HCI reaches mAP 0.5 at timepoint 25; SYTOX at timepoint 57. The advantage
 fades once cells are visibly dead, which is what the hypothesis predicts.
 
+### Module 3: the same claim, measured per well, does NOT hold
+
+Module 2 averages a curve over treatments. Module 3 asks the same question
+per well: at which timepoint does each readout first see a well leave the
+control envelope? Both readouts are reduced to one distance in their own
+feature space and judged by the same rule, so SYTOX keeps all 460 of its
+features rather than being reduced to a single intensity threshold.
+
+| Measure | HCI earlier? |
+| --- | --- |
+| Module 2, mAP curves | yes, +0.086 early, p = 0.032 |
+| Module 3, per-well onset, Euclidean | no, median lead 0, p = 0.22 |
+| Module 3, per-well onset, cosine | no, median lead 0, p = 0.30 |
+
+Running module 3 with cosine, the metric module 2 uses, changes nothing, so
+the disagreement is not about geometry. The two modules measure different
+things:
+
+* mAP asks whether a treatment's replicate wells AGREE with each other and
+  differ from other treatments.
+* Onset asks whether a well has MOVED FAR from the controls.
+
+The reading these support together is narrower than "HCI is earlier": both
+readouts notice that something happened at about the same time, but HCI
+tells the treatments apart sooner. That is consistent with module 4, where
+HCI identifies the death mode and SYTOX does not. Treat "HCI detects
+earlier" as unresolved, and "HCI is more specific" as the supported claim.
+
 ### Module 4: HCI predicts the death mode, SYTOX does not
 
 A model trained only on DMSO, nigericin + LPS and staurosporine, then asked
