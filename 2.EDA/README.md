@@ -45,3 +45,16 @@ is the one condition favouring SYTOX (-0.134 at 10 uM).
   feature equally is invisible to mAP. Pass a different distance to test it.
 * **Replicate wells are adjacent on the plate**, so absolute mAP is inflated
   by position. See the README at the repository root.
+* **The position confound is UNTESTED for mAP, not cleared.**
+  `test_position_encoding.py` tries to measure whether HCI features carry
+  more plate position than SYTOX features, which is the specific way the
+  layout could manufacture module 2's advantage. It cannot: the plate has
+  4 control wells, so leave-one-well-out fits 1,348 features to 3 wells and
+  returns an R2 near -1,000. That is an unidentifiable model, not an
+  absence of position. The script reports INCONCLUSIVE rather than reading
+  a negative R2 as an all-clear.
+
+  Module 4 reaches the same question from the other side and CAN answer it,
+  because the death-mode task has its own grouping floor to measure against.
+  There the early HCI advantage does survive. Module 2's version of the
+  claim does not have that control.
