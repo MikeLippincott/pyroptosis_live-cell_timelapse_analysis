@@ -82,4 +82,10 @@ echo "=============================================="
     --time-step "$TIME_STEP"
 
 echo
+echo "=============================================="
+echo " Audit: do the results match the window?"
+echo "=============================================="
+"$PYTHON" check_results.py
+
+echo
 echo "Done. Figures are in each module's figures/ directory."
