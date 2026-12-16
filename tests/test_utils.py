@@ -356,3 +356,163 @@ def test_find_drift_onset_ignores_a_single_spike():
     values = rng.normal(0, 0.01, size=200)
     values[150] += 5.0  # one noisy frame only
     assert module.find_drift_onset(timepoints, values) is None
+
+
+# -- degenerate feature cleaning ----------------------------------------
+
+
+def test_drop_degenerate_features_removes_constant_and_all_nan():
+    import numpy as np
+
+    from utils.data_loading import drop_degenerate_features
+
+    frame = pd.DataFrame(
+        {
+            "good": [1.0, 2.0, 3.0],
+            "constant": [5.0, 5.0, 5.0],
+            "all_nan": [np.nan, np.nan, np.nan],
+            "also_good": [4.0, 5.0, 6.0],
+        }
+    )
+    out, kept = drop_degenerate_features(
+        frame, list(frame.columns), verbose=False
+    )
+    assert kept == ["good", "also_good"]
+    assert "constant" not in out.columns
+    assert "all_nan" not in out.columns
+
+
+def test_drop_degenerate_features_respects_the_missing_threshold():
+    import numpy as np
+
+    from utils.data_loading import drop_degenerate_features
+
+    frame = pd.DataFrame({"partly_missing": [1.0, 2.0, np.nan, 4.0]})
+    # One value of four is missing, which is 0.25.
+    _, strict = drop_degenerate_features(
+        frame, ["partly_missing"], max_missing_fraction=0.0, verbose=False
+    )
+    _, lenient = drop_degenerate_features(
+        frame, ["partly_missing"], max_missing_fraction=0.5, verbose=False
+    )
+    assert strict == []
+    assert lenient == ["partly_missing"]
+
+
+def test_drop_degenerate_features_ignores_columns_not_in_the_frame():
+    from utils.data_loading import drop_degenerate_features
+
+    frame = pd.DataFrame({"good": [1.0, 2.0]})
+    _, kept = drop_degenerate_features(
+        frame, ["good", "not_here"], verbose=False
+    )
+    assert kept == ["good"]
+
+
+# -- mAP ----------------------------------------------------------------
+
+
+def _map_frame(seed: int = 0) -> pd.DataFrame:
+    """Two treatments pointing in different directions, three wells each.
+
+    The default distance is cosine, which compares direction and ignores
+    length. The two treatments therefore differ in which feature is high,
+    not in how large both features are.
+    """
+    import numpy as np
+
+    rng = np.random.default_rng(seed)
+    rows = []
+    for treatment, centre, wells in (
+        ("A", (5.0, 0.0), ["B2", "C2", "D2"]),
+        ("B", (0.0, 5.0), ["E2", "F2", "G2"]),
+    ):
+        for well in wells:
+            rows.append(
+                {
+                    "Metadata_treatment": treatment,
+                    "Metadata_Well": well,
+                    "f1": centre[0] + rng.normal(0, 0.1),
+                    "f2": centre[1] + rng.normal(0, 0.1),
+                }
+            )
+    return pd.DataFrame(rows)
+
+
+def test_average_precision_scores_separable_treatments_perfectly():
+    from utils.metrics import average_precision_at_timepoint
+
+    scores = average_precision_at_timepoint(_map_frame(), ["f1", "f2"])
+    # The treatments point in different directions, so every replicate of a
+    # treatment ranks above every well of the other one.
+    assert scores["average_precision"].min() == pytest.approx(1.0)
+
+
+def test_cosine_distance_cannot_see_a_purely_proportional_shift():
+    """Document a real limitation of the default distance.
+
+    Cosine ignores profile length, so a treatment that scales every feature
+    by the same factor is invisible to it. Euclidean distance sees it. This
+    matters when judging whether an mAP of ~0.5 means "no effect".
+    """
+    import numpy as np
+
+    from utils.metrics import average_precision_at_timepoint
+
+    rng = np.random.default_rng(0)
+    rows = []
+    for treatment, scale, wells in (
+        ("A", 1.0, ["B2", "C2", "D2"]),
+        ("B", 10.0, ["E2", "F2", "G2"]),
+    ):
+        for well in wells:
+            rows.append(
+                {
+                    "Metadata_treatment": treatment,
+                    "Metadata_Well": well,
+                    "f1": scale * (1.0 + rng.normal(0, 0.01)),
+                    "f2": scale * (1.0 + rng.normal(0, 0.01)),
+                }
+            )
+    frame = pd.DataFrame(rows)
+
+    cosine = average_precision_at_timepoint(frame, ["f1", "f2"])
+    euclidean = average_precision_at_timepoint(
+        frame, ["f1", "f2"], distance="euclidean"
+    )
+    assert cosine["average_precision"].mean() < 0.9
+    assert euclidean["average_precision"].min() == pytest.approx(1.0)
+
+
+def test_average_precision_rejects_missing_values():
+    import numpy as np
+
+    from utils.metrics import average_precision_at_timepoint
+
+    frame = _map_frame()
+    frame.loc[0, "f1"] = np.nan
+    with pytest.raises(ValueError, match="NaN or infinite"):
+        average_precision_at_timepoint(frame, ["f1", "f2"])
+
+
+def test_average_precision_rejects_a_frame_with_no_replicates():
+    from utils.metrics import average_precision_at_timepoint
+
+    frame = _map_frame().drop_duplicates("Metadata_treatment")
+    with pytest.raises(ValueError, match="replicate pairs"):
+        average_precision_at_timepoint(frame, ["f1", "f2"])
+
+
+def test_map_over_time_scores_each_timepoint():
+    from utils.metrics import map_over_time
+
+    frames = []
+    for timepoint in (1, 2, 3):
+        at_time = _map_frame(seed=timepoint)
+        at_time["Metadata_Time"] = timepoint
+        frames.append(at_time)
+    out = map_over_time(
+        pd.concat(frames, ignore_index=True), ["f1", "f2"], null_size=20
+    )
+    assert sorted(out["Metadata_Time"].unique()) == [1, 2, 3]
+    assert "mean_average_precision" in out.columns

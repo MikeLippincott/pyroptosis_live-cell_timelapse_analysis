@@ -250,3 +250,59 @@ def aggregate_fovs(
         aggregated = treatments.join(aggregated)
 
     return aggregated.reset_index()
+
+
+def drop_degenerate_features(
+    frame: pd.DataFrame,
+    features: list[str],
+    max_missing_fraction: float = 0.0,
+    verbose: bool = True,
+) -> tuple[pd.DataFrame, list[str]]:
+    """Drop features that cannot be compared between wells.
+
+    Two kinds are removed:
+
+    constant   The feature has the same value in every row, so it carries no
+               information. CellProfiler's AreaShape_NormalizedMoment_0_0,
+               _0_1 and _1_0 are constant by definition, so standardizing
+               them divides by zero and they arrive as all-NaN.
+    missing    The feature is missing in more than max_missing_fraction of
+               rows, so filling it would invent most of its values.
+
+    Args:
+        frame: Profiles.
+        features: Feature columns to check.
+        max_missing_fraction: Fraction of missing values a feature may have
+            and still be kept. 0.0 keeps only fully observed features.
+        verbose: Whether to print what was dropped.
+
+    Returns:
+        The frame with the bad feature columns removed, and the list of
+        features that were kept.
+    """
+    present = [f for f in features if f in frame.columns]
+    values = frame[present]
+
+    missing_fraction = values.isna().mean()
+    too_missing = set(missing_fraction[missing_fraction > max_missing_fraction].index)
+
+    # A feature with no spread cannot separate wells. nunique ignores NaN,
+    # so an all-NaN feature reports 0 and is caught here too.
+    n_unique = values.nunique(dropna=True)
+    constant = set(n_unique[n_unique <= 1].index)
+
+    dropped = sorted(too_missing | constant)
+    kept = [f for f in present if f not in too_missing and f not in constant]
+
+    if verbose and dropped:
+        print(
+            f"Dropped {len(dropped)} unusable feature(s): "
+            f"{len(constant)} constant, "
+            f"{len(too_missing - constant)} too often missing."
+        )
+        preview = ", ".join(dropped[:3])
+        if len(dropped) > 3:
+            preview += f", ... (+{len(dropped) - 3} more)"
+        print(f"  {preview}")
+
+    return frame.drop(columns=dropped), kept
