@@ -237,7 +237,18 @@ def main(argv: list[str] | None = None) -> int:
         ),
         reason=config.window.reason,
     )
-    write_results(results, out_path, effective)
+    write_results(
+        results,
+        out_path,
+        effective,
+        settings={
+            "time_step": args.time_step,
+            "null_repeats": args.null_repeats,
+            "block_shuffles": args.block_shuffles,
+            "profile": args.profile,
+            "seed": args.seed,
+        },
+    )
 
     print("\nMean balanced accuracy over time, by feature set")
     print(

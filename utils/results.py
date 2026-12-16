@@ -8,12 +8,19 @@ window produced it.
 So every results file written through here carries its window, and every
 results file read through here is checked against the window in force. A
 mismatch is reported rather than silently plotted.
+
+The same applies to run resolution. A smoke run at a coarse time step
+writes a file that looks exactly like a full run, and a figure built from
+it looks finished. The settings are stamped too, so a reader can tell the
+difference.
 """
 
 from __future__ import annotations
 
 import datetime as _dt
+import json
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 
@@ -24,44 +31,75 @@ WINDOW_COLUMNS = (
     "Meta_window_end",
     "Meta_window_source",
     "Meta_written_at",
+    "Meta_settings",
 )
 
 
-def stamp_window(frame: pd.DataFrame, window: AnalysisWindow) -> pd.DataFrame:
-    """Add the analysis window to a results frame.
+def stamp_window(
+    frame: pd.DataFrame,
+    window: AnalysisWindow,
+    settings: dict[str, Any] | None = None,
+) -> pd.DataFrame:
+    """Add the analysis window and run settings to a results frame.
 
     Args:
         frame: The results.
         window: The window these results were computed under.
+        settings: The run settings, such as the time step and how many
+            permutations built the nulls. Stamped so a coarse smoke run is
+            distinguishable from a full one.
 
     Returns:
-        A copy carrying the window columns.
+        A copy carrying the stamp columns.
     """
     out = frame.copy()
     out["Meta_window_start"] = window.start_timepoint
     out["Meta_window_end"] = window.end_timepoint
     out["Meta_window_source"] = window.source
     out["Meta_written_at"] = _dt.datetime.now().isoformat(timespec="seconds")
+    out["Meta_settings"] = json.dumps(settings or {}, sort_keys=True)
     return out
 
 
 def write_results(
-    frame: pd.DataFrame, path: Path | str, window: AnalysisWindow
+    frame: pd.DataFrame,
+    path: Path | str,
+    window: AnalysisWindow,
+    settings: dict[str, Any] | None = None,
 ) -> Path:
-    """Write a results file that remembers its window.
+    """Write a results file that remembers its window and settings.
 
     Args:
         frame: The results.
         path: Where to write.
         window: The window these results were computed under.
+        settings: The run settings, such as the time step.
 
     Returns:
         The path written.
     """
     out_path = Path(path).resolve()
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    stamp_window(frame, window).to_parquet(out_path, index=False)
+    stamp_window(frame, window, settings).to_parquet(out_path, index=False)
     return out_path
+
+
+def settings_of(frame: pd.DataFrame) -> dict[str, Any]:
+    """Return the run settings a results frame was computed under.
+
+    Args:
+        frame: A results frame.
+
+    Returns:
+        The settings, empty when the file predates stamping.
+    """
+    if "Meta_settings" not in frame.columns:
+        return {}
+    raw = frame["Meta_settings"].iloc[0]
+    try:
+        return dict(json.loads(raw))
+    except (TypeError, ValueError):
+        return {}
 
 
 def window_of(frame: pd.DataFrame) -> tuple[int, int] | None:
@@ -131,4 +169,9 @@ def read_results(
         if strict:
             raise ValueError(message)
         print(f"  WARNING: {message}")
+
+    settings = settings_of(frame)
+    if settings:
+        shown = ", ".join(f"{k}={v}" for k, v in sorted(settings.items()))
+        print(f"  {result_path.name} was written with {shown}")
     return frame

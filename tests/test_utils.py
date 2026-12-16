@@ -886,3 +886,26 @@ def test_a_missing_results_file_names_the_fix(tmp_path):
 
     with pytest.raises(FileNotFoundError, match="Run the module"):
         read_results(tmp_path / "absent.parquet")
+
+
+def test_run_settings_are_stamped_and_reported(tmp_path, capsys):
+    """A coarse smoke run must be distinguishable from a full one."""
+    from utils.results import read_results, settings_of, write_results
+
+    path = write_results(
+        pd.DataFrame({"score": [0.9]}),
+        tmp_path / "r.parquet",
+        _window(1, 288),
+        settings={"time_step": 48, "null_repeats": 2},
+    )
+    frame = read_results(path, _window(1, 288))
+    assert settings_of(frame) == {"time_step": 48, "null_repeats": 2}
+    assert "time_step=48" in capsys.readouterr().out
+
+
+def test_settings_of_an_unstamped_file_is_empty(tmp_path):
+    from utils.results import settings_of
+
+    path = tmp_path / "old.parquet"
+    pd.DataFrame({"score": [0.9]}).to_parquet(path, index=False)
+    assert settings_of(pd.read_parquet(path)) == {}

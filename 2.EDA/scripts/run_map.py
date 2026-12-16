@@ -147,7 +147,16 @@ def main(argv: list[str] | None = None) -> int:
     results_dir = repo_root() / "2.EDA" / "results"
     results_dir.mkdir(parents=True, exist_ok=True)
     out_path = results_dir / "map_over_time.parquet"
-    write_results(results, out_path, config.window)
+    write_results(
+        results,
+        out_path,
+        config.window,
+        settings={
+            "time_step": args.time_step,
+            "null_size": args.null_size,
+            "profile": args.profile,
+        },
+    )
     print(f"\nWrote {out_path.relative_to(repo_root())}")
     return 0
 

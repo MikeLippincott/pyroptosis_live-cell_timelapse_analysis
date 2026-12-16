@@ -423,7 +423,17 @@ def main(argv: list[str] | None = None) -> int:
     results_dir = repo_root() / "3.compare_sytox_to_CL" / "results"
     results_dir.mkdir(parents=True, exist_ok=True)
     out_path = results_dir / "onset_timing.parquet"
-    write_results(merged, out_path, config.window)
+    write_results(
+        merged,
+        out_path,
+        config.window,
+        settings={
+            "metric": args.metric,
+            "n_sd": args.n_sd,
+            "consecutive": args.consecutive,
+            "profile": args.profile,
+        },
+    )
     print(f"\nWrote {out_path.relative_to(repo_root())}")
     return 0
 
