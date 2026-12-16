@@ -198,8 +198,25 @@ which on this layout cannot be told apart from them being neighbours. The
 real labels add about +0.12 on top of that. Quote the +0.12, not the 0.847,
 as the part that depends on the labels being correct.
 
-The HCI-versus-SYTOX comparison is unaffected: both feature sets see the
-same wells in the same layout, so the confound cancels in the difference.
+**The grouping floor is NOT the same for the two feature sets**, so the raw
+accuracies cannot be compared directly. Pooled over timepoints:
+
+| Feature set | Real | Grouping floor | Gain from correct labels |
+| --- | --- | --- | --- |
+| HCI | 0.847 | 0.724 | +0.123 |
+| SYTOX | 0.778 | 0.593 | **+0.185** |
+
+HCI scores higher in absolute terms partly because HCI features make
+replicate wells resemble each other more, whatever the label means. Above
+its own floor, SYTOX gains MORE from the labels being correct. So the
+pooled comparison "HCI 0.847 beats SYTOX 0.778" does not survive this
+correction, and an earlier version of this README was wrong to claim the
+confound cancels in the difference.
+
+Whether the EARLY-window advantage survives the same correction is being
+measured; the early result is where the claim actually rests, because
+pooling over timepoints mixes the window where SYTOX is near chance with
+the window where both readouts work.
 
 For the next plate, scatter each treatment's replicates across the plate.
 That one change makes the three partitions different and the confound

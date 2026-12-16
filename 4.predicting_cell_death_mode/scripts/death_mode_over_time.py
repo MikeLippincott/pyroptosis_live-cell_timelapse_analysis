@@ -30,6 +30,7 @@ from sklearn.model_selection import LeaveOneGroupOut
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from test_plate_position import shuffle_labels_by_block  # noqa: E402
 from train_death_mode import FEATURE_SETS, build_model  # noqa: E402
 
 from utils.config import load_config, repo_root  # noqa: E402
@@ -103,6 +104,24 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--seed", type=int, default=0, help="Random seed.")
     parser.add_argument(
+        "--max-timepoint",
+        type=int,
+        default=None,
+        help="Score only timepoints up to this one. Use it to study the "
+        "early window on its own.",
+    )
+    parser.add_argument(
+        "--block-shuffles",
+        type=int,
+        default=0,
+        help=(
+            "Also score labels moved between treatments with the replicate "
+            "blocks kept intact. This is the floor reachable from replicate "
+            "grouping alone, and it differs between feature sets, so the "
+            "raw accuracies cannot be compared without it."
+        ),
+    )
+    parser.add_argument(
         "--null-repeats",
         type=int,
         default=5,
@@ -140,6 +159,8 @@ def main(argv: list[str] | None = None) -> int:
     well_level = add_split_column(well_level, split)
     labelled = well_level.loc[well_level["Metadata_death_mode"].notna()]
 
+    if args.max_timepoint is not None:
+        labelled = labelled.loc[labelled["Metadata_Time"] <= args.max_timepoint]
     timepoints = sorted(labelled["Metadata_Time"].unique())[:: args.time_step]
     sets = feature_sets(config, features)
     print(
@@ -162,12 +183,25 @@ def main(argv: list[str] | None = None) -> int:
                 )
                 for repeat in range(args.null_repeats)
             ]
+            block_scores = [
+                score_one_timepoint(
+                    shuffle_labels_by_block(at_time, args.seed + repeat),
+                    feature_list,
+                    args.seed,
+                )
+                for repeat in range(args.block_shuffles)
+            ]
             records.append(
                 {
                     "feature_set": name,
                     "Metadata_Time": int(timepoint),
                     "balanced_accuracy": accuracy,
                     "null_accuracy": float(np.nanmean(null_scores)),
+                    "block_accuracy": (
+                        float(np.nanmean(block_scores))
+                        if block_scores
+                        else float("nan")
+                    ),
                 }
             )
 
@@ -178,7 +212,10 @@ def main(argv: list[str] | None = None) -> int:
     results.to_parquet(out_path, index=False)
 
     print("\nMean balanced accuracy over time, by feature set")
-    print(f"  {'feature set':<24}{'overall':>9}{'early':>9}{'late':>9}{'null':>9}")
+    print(
+        f"  {'feature set':<24}{'overall':>9}{'early':>9}{'late':>9}"
+        f"{'null':>9}{'grouping':>10}{'gain':>8}"
+    )
     early = results.loc[results["Metadata_Time"] < 100]
     late = results.loc[results["Metadata_Time"] >= 100]
     for name, group in results.groupby("feature_set"):
@@ -187,6 +224,8 @@ def main(argv: list[str] | None = None) -> int:
             f"{early.loc[early['feature_set'] == name, 'balanced_accuracy'].mean():>9.3f}"
             f"{late.loc[late['feature_set'] == name, 'balanced_accuracy'].mean():>9.3f}"
             f"{group['null_accuracy'].mean():>9.3f}"
+            f"{group['block_accuracy'].mean():>10.3f}"
+            f"{group['balanced_accuracy'].mean() - group['block_accuracy'].mean():>8.3f}"
         )
 
     print(f"\nWrote {out_path.relative_to(repo_root())}")
