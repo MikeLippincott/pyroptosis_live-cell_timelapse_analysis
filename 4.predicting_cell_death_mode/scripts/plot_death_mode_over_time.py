@@ -25,6 +25,7 @@ import pandas as pd  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from utils.config import load_config, repo_root  # noqa: E402
+from utils.results import read_results  # noqa: E402
 
 FEATURE_SET_LABELS = {
     "hci": "HCI",
@@ -98,7 +99,7 @@ def main(argv: list[str] | None = None) -> int:
         raise FileNotFoundError(
             f"{results_path} not found. Run death_mode_over_time.py first."
         )
-    results = pd.read_parquet(results_path)
+    results = read_results(results_path, config.window)
 
     fig, axis = plt.subplots(figsize=(8.5, 5))
 

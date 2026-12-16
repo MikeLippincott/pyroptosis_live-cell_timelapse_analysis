@@ -30,7 +30,8 @@ from scipy import stats
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from utils.config import repo_root  # noqa: E402
+from utils.config import load_config, repo_root  # noqa: E402
+from utils.results import read_results  # noqa: E402
 
 CONTROL_TREATMENT = "DMSO"
 
@@ -97,7 +98,8 @@ def main(argv: list[str] | None = None) -> int:
         raise FileNotFoundError(
             f"{results_path} not found. Run 2.EDA/scripts/run_map.py first."
         )
-    results = pd.read_parquet(results_path)
+    config = load_config()
+    results = read_results(results_path, config.window)
 
     wide = results.pivot_table(
         index=["Metadata_Time", "Metadata_treatment"],

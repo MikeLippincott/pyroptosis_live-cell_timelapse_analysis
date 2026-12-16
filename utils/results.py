@@ -1,0 +1,134 @@
+"""Write and read results files that remember their analysis window.
+
+The window is tunable, which creates a failure mode: change it, re-run some
+modules but not others, and a plot will mix results from two different
+windows without saying so. Nothing in a bare parquet file records which
+window produced it.
+
+So every results file written through here carries its window, and every
+results file read through here is checked against the window in force. A
+mismatch is reported rather than silently plotted.
+"""
+
+from __future__ import annotations
+
+import datetime as _dt
+from pathlib import Path
+
+import pandas as pd
+
+from .config import AnalysisWindow
+
+WINDOW_COLUMNS = (
+    "Meta_window_start",
+    "Meta_window_end",
+    "Meta_window_source",
+    "Meta_written_at",
+)
+
+
+def stamp_window(frame: pd.DataFrame, window: AnalysisWindow) -> pd.DataFrame:
+    """Add the analysis window to a results frame.
+
+    Args:
+        frame: The results.
+        window: The window these results were computed under.
+
+    Returns:
+        A copy carrying the window columns.
+    """
+    out = frame.copy()
+    out["Meta_window_start"] = window.start_timepoint
+    out["Meta_window_end"] = window.end_timepoint
+    out["Meta_window_source"] = window.source
+    out["Meta_written_at"] = _dt.datetime.now().isoformat(timespec="seconds")
+    return out
+
+
+def write_results(
+    frame: pd.DataFrame, path: Path | str, window: AnalysisWindow
+) -> Path:
+    """Write a results file that remembers its window.
+
+    Args:
+        frame: The results.
+        path: Where to write.
+        window: The window these results were computed under.
+
+    Returns:
+        The path written.
+    """
+    out_path = Path(path).resolve()
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    stamp_window(frame, window).to_parquet(out_path, index=False)
+    return out_path
+
+
+def window_of(frame: pd.DataFrame) -> tuple[int, int] | None:
+    """Return the window a results frame was computed under.
+
+    Args:
+        frame: A results frame.
+
+    Returns:
+        The inclusive (start, end), or None when the file predates
+        stamping.
+    """
+    if "Meta_window_start" not in frame.columns:
+        return None
+    return (
+        int(frame["Meta_window_start"].iloc[0]),
+        int(frame["Meta_window_end"].iloc[0]),
+    )
+
+
+def read_results(
+    path: Path | str,
+    window: AnalysisWindow | None = None,
+    strict: bool = False,
+) -> pd.DataFrame:
+    """Read a results file and check it was computed under this window.
+
+    Args:
+        path: The results file.
+        window: The window in force. None skips the check.
+        strict: Raise on a mismatch instead of warning.
+
+    Returns:
+        The results.
+
+    Raises:
+        FileNotFoundError: When the file does not exist.
+        ValueError: On a mismatch when strict is set.
+    """
+    result_path = Path(path)
+    if not result_path.is_file():
+        raise FileNotFoundError(
+            f"No results at {result_path}. Run the module that writes it "
+            "before the script that reads it."
+        )
+    frame = pd.read_parquet(result_path)
+    if window is None:
+        return frame
+
+    found = window_of(frame)
+    if found is None:
+        print(
+            f"  NOTE: {result_path.name} predates window stamping, so it "
+            "cannot be checked against the current window. Re-run the "
+            "module that writes it to remove this note."
+        )
+        return frame
+
+    wanted = (window.start_timepoint, window.end_timepoint)
+    if found != wanted:
+        message = (
+            f"{result_path.name} was computed under timepoints "
+            f"{found[0]}-{found[1]}, but the window in force is "
+            f"{wanted[0]}-{wanted[1]}. Re-run the module that writes it, "
+            "or these results do not describe the current window."
+        )
+        if strict:
+            raise ValueError(message)
+        print(f"  WARNING: {message}")
+    return frame

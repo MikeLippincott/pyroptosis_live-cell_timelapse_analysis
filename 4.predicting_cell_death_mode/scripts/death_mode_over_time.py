@@ -34,7 +34,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_plate_position import shuffle_labels_by_block  # noqa: E402
 from train_death_mode import FEATURE_SETS, build_model  # noqa: E402
 
-from utils.config import load_config, repo_root  # noqa: E402
+from utils.config import AnalysisWindow, load_config, repo_root  # noqa: E402
+from utils.results import write_results  # noqa: E402
 from utils.data_loading import (  # noqa: E402
     TREATMENT_COLUMNS,
     aggregate_fovs,
@@ -221,7 +222,22 @@ def main(argv: list[str] | None = None) -> int:
         else results_dir / "death_mode_over_time.parquet"
     )
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    results.to_parquet(out_path, index=False)
+    # --max-timepoint narrows the window for this run only, so stamp what
+    # was actually scored rather than what the config asked for.
+    effective = AnalysisWindow(
+        start_timepoint=config.window.start_timepoint,
+        end_timepoint=min(
+            config.window.end_timepoint,
+            args.max_timepoint or config.window.end_timepoint,
+        ),
+        source=(
+            config.window.source
+            if args.max_timepoint is None
+            else f"{config.window.source}, narrowed by --max-timepoint"
+        ),
+        reason=config.window.reason,
+    )
+    write_results(results, out_path, effective)
 
     print("\nMean balanced accuracy over time, by feature set")
     print(

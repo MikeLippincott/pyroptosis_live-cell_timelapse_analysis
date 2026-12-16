@@ -28,6 +28,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from utils.config import load_config, repo_root  # noqa: E402
+from utils.results import write_results  # noqa: E402
 from utils.data_loading import (  # noqa: E402
     TREATMENT_COLUMNS,
     aggregate_fovs,
@@ -146,7 +147,7 @@ def main(argv: list[str] | None = None) -> int:
     results_dir = repo_root() / "2.EDA" / "results"
     results_dir.mkdir(parents=True, exist_ok=True)
     out_path = results_dir / "map_over_time.parquet"
-    results.to_parquet(out_path, index=False)
+    write_results(results, out_path, config.window)
     print(f"\nWrote {out_path.relative_to(repo_root())}")
     return 0
 

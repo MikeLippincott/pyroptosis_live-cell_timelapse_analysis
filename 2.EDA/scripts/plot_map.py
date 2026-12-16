@@ -24,6 +24,7 @@ import pandas as pd  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from utils.config import load_config, repo_root  # noqa: E402
+from utils.results import read_results  # noqa: E402
 
 #: Colour per feature set, so every figure in the repo matches.
 FEATURE_SET_COLOURS = {
@@ -81,7 +82,7 @@ def main(argv: list[str] | None = None) -> int:
         raise FileNotFoundError(
             f"{results_path} not found. Run 2.EDA/scripts/run_map.py first."
         )
-    results = pd.read_parquet(results_path)
+    results = read_results(results_path, config.window)
 
     fig, (overall_axis, treatment_axis) = plt.subplots(1, 2, figsize=(13, 4.6))
 

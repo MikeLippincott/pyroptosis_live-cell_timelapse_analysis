@@ -820,3 +820,69 @@ def test_a_written_window_actually_restricts_data(isolated_config):
     assert restricted["Metadata_Time"].min() == 5
     assert restricted["Metadata_Time"].max() == 10
     assert len(restricted) == 6
+
+
+# -- results files remember their window ---------------------------------
+
+
+def _window(start=1, end=288, source="test"):
+    from utils.config import AnalysisWindow
+
+    return AnalysisWindow(start, end, source, "")
+
+
+def test_results_carry_the_window_they_were_computed_under(tmp_path):
+    from utils.results import read_results, window_of, write_results
+
+    frame = pd.DataFrame({"feature_set": ["hci"], "score": [0.9]})
+    path = write_results(frame, tmp_path / "r.parquet", _window(1, 69))
+
+    assert window_of(read_results(path)) == (1, 69)
+
+
+def test_reading_under_a_different_window_warns(tmp_path, capsys):
+    from utils.results import read_results, write_results
+
+    path = write_results(
+        pd.DataFrame({"score": [0.9]}), tmp_path / "r.parquet", _window(1, 69)
+    )
+    read_results(path, _window(1, 288))
+    assert "WARNING" in capsys.readouterr().out
+
+
+def test_reading_under_a_different_window_can_raise(tmp_path):
+    from utils.results import read_results, write_results
+
+    path = write_results(
+        pd.DataFrame({"score": [0.9]}), tmp_path / "r.parquet", _window(1, 69)
+    )
+    with pytest.raises(ValueError, match="1-69"):
+        read_results(path, _window(1, 288), strict=True)
+
+
+def test_matching_windows_are_silent(tmp_path, capsys):
+    from utils.results import read_results, write_results
+
+    path = write_results(
+        pd.DataFrame({"score": [0.9]}), tmp_path / "r.parquet", _window(1, 69)
+    )
+    read_results(path, _window(1, 69))
+    assert capsys.readouterr().out == ""
+
+
+def test_an_unstamped_file_says_so_rather_than_passing_silently(tmp_path, capsys):
+    """A file written before stamping must not look like a match."""
+    from utils.results import read_results
+
+    path = tmp_path / "old.parquet"
+    pd.DataFrame({"score": [0.9]}).to_parquet(path, index=False)
+
+    read_results(path, _window(1, 288))
+    assert "predates window stamping" in capsys.readouterr().out
+
+
+def test_a_missing_results_file_names_the_fix(tmp_path):
+    from utils.results import read_results
+
+    with pytest.raises(FileNotFoundError, match="Run the module"):
+        read_results(tmp_path / "absent.parquet")
