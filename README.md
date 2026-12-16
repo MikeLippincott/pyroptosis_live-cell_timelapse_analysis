@@ -91,7 +91,36 @@ tells the treatments apart sooner. That is consistent with module 4, where
 HCI identifies the death mode and SYTOX does not. Treat "HCI detects
 earlier" as unresolved, and "HCI is more specific" as the supported claim.
 
-### Module 4: HCI predicts the death mode, SYTOX does not
+### Module 4: HCI identifies the death mode about 40 timepoints earlier
+
+Scored one timepoint at a time, leave-one-well-out over the 16 labelled
+wells. Scoring the whole timelapse at once is useless here: every feature
+set reaches a per-well accuracy of 1.000, so the measure saturates.
+
+| Feature set | Early (tp<100) | Late (tp>=100) | First holds 0.8 |
+| --- | --- | --- | --- |
+| HCI | 0.744 | 0.902 | tp 49 |
+| HCI + SYTOX | 0.733 | 0.880 | tp 49 |
+| SYTOX | 0.517 | 0.873 | tp 89 |
+| shape only | 0.662 | 0.647 | tp 73 |
+| shuffled labels (null) | 0.294 | - | never |
+
+Paired by timepoint, HCI minus SYTOX:
+
+| Window | Mean advantage | HCI wins | p |
+| --- | --- | --- | --- |
+| early, tp < 100 | +0.226 | 85% | 0.00049 |
+| late, tp >= 100 | +0.029 | 39% | 0.037 |
+
+Before timepoint 50 SYTOX averages 0.385, barely above the 0.294 null: it
+cannot tell the death modes apart at all. HCI averages 0.627 over the same
+window. The two converge once cells are visibly dead.
+
+This is the measure that resolves the module 2 and module 3 disagreement.
+Both readouts notice that something happened at the same time (module 3),
+but HCI says WHAT about 40 timepoints sooner.
+
+### Module 4: the held-out compounds
 
 A model trained only on DMSO, nigericin + LPS and staurosporine, then asked
 about compounds it never saw. HCI alone beats HCI + SYTOX, so SYTOX adds
