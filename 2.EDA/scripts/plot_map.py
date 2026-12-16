@@ -33,6 +33,9 @@ FEATURE_SET_COLOURS = {
     "all": "#55a868",
 }
 
+#: The negative control, shown as a floor rather than averaged in.
+CONTROL_TREATMENT = "DMSO"
+
 #: Readable names for the figure.
 FEATURE_SET_LABELS = {
     "hci": "HCI (ChromaLIVE + NucleoLive)",
@@ -82,9 +85,14 @@ def main(argv: list[str] | None = None) -> int:
 
     fig, (overall_axis, treatment_axis) = plt.subplots(1, 2, figsize=(13, 4.6))
 
-    # Left: one line per feature set, averaged over treatments.
-    print(f"First timepoint reaching mAP {args.threshold}:")
-    for feature_set, group in results.groupby("feature_set"):
+    # DMSO is the negative control. Its wells share no drug signature, so its
+    # mAP is the floor that a real detection must rise above. Averaging it in
+    # with the treated conditions would hide exactly that contrast.
+    treated = results.loc[results["Metadata_treatment"] != CONTROL_TREATMENT]
+    control = results.loc[results["Metadata_treatment"] == CONTROL_TREATMENT]
+
+    print(f"First timepoint reaching mAP {args.threshold} (treated only):")
+    for feature_set, group in treated.groupby("feature_set"):
         curve = (
             group.groupby("Metadata_Time")["mean_average_precision"]
             .mean()
@@ -104,15 +112,34 @@ def main(argv: list[str] | None = None) -> int:
             f"{crossing if crossing is not None else 'never'}"
         )
 
+    # The control floor, drawn from the same feature sets.
+    if not control.empty:
+        floor = (
+            control.groupby("Metadata_Time")["mean_average_precision"]
+            .mean()
+            .reset_index()
+            .sort_values("Metadata_Time")
+        )
+        overall_axis.plot(
+            floor["Metadata_Time"],
+            floor["mean_average_precision"],
+            color="black",
+            linestyle="--",
+            linewidth=1.2,
+            label=f"{CONTROL_TREATMENT} (negative control floor)",
+        )
+        print(f"\n{CONTROL_TREATMENT} mean mAP: {floor['mean_average_precision'].mean():.3f}")
+
     overall_axis.axhline(
         args.threshold, color="grey", linestyle=":", linewidth=0.8
     )
     overall_axis.set_xlabel("timepoint")
-    overall_axis.set_ylabel("mAP (mean over treatments)")
+    overall_axis.set_ylabel("mAP (mean over treated conditions)")
     overall_axis.set_title("Treatment reproducibility over time, by feature set")
     overall_axis.legend(frameon=False, fontsize=8)
 
-    # Right: HCI minus SYTOX, per treatment. Above zero means HCI wins.
+    # Right: HCI minus SYTOX. One line per treatment is unreadable at 13
+    # treatments, so show the mean with its spread instead.
     wide = results.pivot_table(
         index=["Metadata_Time", "Metadata_treatment"],
         columns="feature_set",
@@ -120,19 +147,40 @@ def main(argv: list[str] | None = None) -> int:
     ).reset_index()
     if {"hci", "single_marker"}.issubset(wide.columns):
         wide["advantage"] = wide["hci"] - wide["single_marker"]
-        for treatment, group in wide.groupby("Metadata_treatment"):
-            group = group.sort_values("Metadata_Time")
-            treatment_axis.plot(
-                group["Metadata_Time"],
-                group["advantage"],
-                linewidth=1.0,
-                label=treatment,
-            )
+        treated_advantage = wide.loc[wide["Metadata_treatment"] != CONTROL_TREATMENT]
+        summary = (
+            treated_advantage.groupby("Metadata_Time")["advantage"]
+            .agg(["mean", "std", "count"])
+            .reset_index()
+            .sort_values("Metadata_Time")
+        )
+        # Standard error of the mean across treatments.
+        summary["sem"] = summary["std"] / summary["count"] ** 0.5
+        treatment_axis.fill_between(
+            summary["Metadata_Time"],
+            summary["mean"] - summary["sem"],
+            summary["mean"] + summary["sem"],
+            color=FEATURE_SET_COLOURS["hci"],
+            alpha=0.25,
+            linewidth=0,
+        )
+        treatment_axis.plot(
+            summary["Metadata_Time"],
+            summary["mean"],
+            color=FEATURE_SET_COLOURS["hci"],
+            linewidth=1.8,
+            label="mean over treated conditions (+/- SEM)",
+        )
         treatment_axis.axhline(0, color="black", linewidth=0.8)
+        treatment_axis.legend(frameon=False, fontsize=8)
+        share_above = float((summary["mean"] > 0).mean())
+        print(
+            f"HCI beats SYTOX at {share_above:.0%} of scored timepoints "
+            f"(mean advantage {summary['mean'].mean():+.3f})"
+        )
     treatment_axis.set_xlabel("timepoint")
     treatment_axis.set_ylabel("mAP(HCI) - mAP(SYTOX)")
-    treatment_axis.set_title("HCI advantage per treatment (above 0 = HCI wins)")
-    treatment_axis.legend(frameon=False, fontsize=6, ncol=2)
+    treatment_axis.set_title("HCI advantage (above 0 = HCI wins)")
 
     for axis in (overall_axis, treatment_axis):
         data_end = int(results["Metadata_Time"].max())

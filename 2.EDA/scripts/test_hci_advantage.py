@@ -1,0 +1,146 @@
+"""Test whether HCI detects the treatment response before SYTOX does.
+
+The mAP figure suggests the HCI advantage is concentrated early and fades
+once SYTOX catches up. This script tests that rather than reading it off a
+plot.
+
+The test is PAIRED by treatment: for each treated condition, HCI and SYTOX
+score the same wells at the same timepoint, so the pair removes the fact
+that some treatments are simply easier to detect than others. The test is
+one-sided, because the hypothesis names a direction.
+
+A caution that belongs with the result: a treatment's replicate wells sit
+next to each other on the plate, so "replicates resemble each other" and
+"neighbouring wells resemble each other" cannot be separated by this design.
+That inflates every absolute mAP. It does NOT explain an HCI-over-SYTOX
+difference, because both feature sets see the same wells and the same layout.
+
+Run:
+    python 2.EDA/scripts/test_hci_advantage.py --split-timepoint 100
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+import pandas as pd
+from scipy import stats
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from utils.config import repo_root  # noqa: E402
+
+CONTROL_TREATMENT = "DMSO"
+
+
+def paired_advantage_test(advantage: pd.Series) -> dict[str, float]:
+    """Test whether a paired advantage is greater than zero.
+
+    Args:
+        advantage: mAP(HCI) minus mAP(SYTOX), one value per pair.
+
+    Returns:
+        The number of pairs, the mean and median advantage, the share of
+        pairs that favour HCI, and the one-sided Wilcoxon p value.
+    """
+    clean = advantage.dropna()
+    result: dict[str, float] = {
+        "n_pairs": float(len(clean)),
+        "mean_advantage": float(clean.mean()),
+        "median_advantage": float(clean.median()),
+        "share_favouring_hci": float((clean > 0).mean()),
+        "p_value": float("nan"),
+    }
+    # Wilcoxon needs at least a few non-zero differences to be meaningful.
+    if len(clean) >= 6 and (clean != 0).any():
+        result["p_value"] = float(
+            stats.wilcoxon(clean, alternative="greater").pvalue
+        )
+    return result
+
+
+def report(name: str, stats_dict: dict[str, float]) -> None:
+    """Print one test result."""
+    print(
+        f"  {name:<22}"
+        f"n={stats_dict['n_pairs']:>5.0f}  "
+        f"mean={stats_dict['mean_advantage']:+.3f}  "
+        f"median={stats_dict['median_advantage']:+.3f}  "
+        f"HCI wins {stats_dict['share_favouring_hci']:.0%}  "
+        f"p={stats_dict['p_value']:.2g}"
+    )
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    """Parse the command line arguments."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--split-timepoint",
+        type=int,
+        default=100,
+        help=(
+            "Timepoint dividing early from late. The figure shows the HCI "
+            "advantage fading near here."
+        ),
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Run the paired tests and print them."""
+    args = parse_args(argv)
+
+    results_path = repo_root() / "2.EDA" / "results" / "map_over_time.parquet"
+    if not results_path.is_file():
+        raise FileNotFoundError(
+            f"{results_path} not found. Run 2.EDA/scripts/run_map.py first."
+        )
+    results = pd.read_parquet(results_path)
+
+    wide = results.pivot_table(
+        index=["Metadata_Time", "Metadata_treatment"],
+        columns="feature_set",
+        values="mean_average_precision",
+    ).reset_index()
+    missing = {"hci", "single_marker"} - set(wide.columns)
+    if missing:
+        raise ValueError(
+            f"Feature set(s) {sorted(missing)} are not in the results. "
+            "Re-run run_map.py with both hci and single_marker."
+        )
+
+    wide["advantage"] = wide["hci"] - wide["single_marker"]
+    treated = wide.loc[wide["Metadata_treatment"] != CONTROL_TREATMENT].copy()
+
+    print("Paired test: mAP(HCI) - mAP(SYTOX), one-sided Wilcoxon")
+    print(f"Treated conditions only; split at timepoint {args.split_timepoint}\n")
+
+    print("Every treatment x timepoint pair")
+    report("all timepoints", paired_advantage_test(treated["advantage"]))
+    early = treated.loc[treated["Metadata_Time"] < args.split_timepoint]
+    late = treated.loc[treated["Metadata_Time"] >= args.split_timepoint]
+    report(f"early (<{args.split_timepoint})", paired_advantage_test(early["advantage"]))
+    report(f"late (>={args.split_timepoint})", paired_advantage_test(late["advantage"]))
+
+    # Per treatment, averaged over the early window. This unit is the more
+    # honest one: timepoints within a treatment are not independent.
+    print("\nPer treatment, averaged over the early window")
+    per_treatment = (
+        early.groupby("Metadata_treatment")["advantage"].mean().sort_values()
+    )
+    for treatment, value in per_treatment.items():
+        print(f"  {treatment:<22}{value:+.3f}")
+    report("per-treatment means", paired_advantage_test(per_treatment))
+
+    print(
+        "\nCaution: replicate wells of a treatment are adjacent on the plate, "
+        "so absolute mAP is inflated by plate position. The HCI-vs-SYTOX "
+        "difference is unaffected: both see the same wells."
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
