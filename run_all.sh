@@ -1,0 +1,85 @@
+#!/bin/bash
+# Reproduce the whole analysis, in order.
+#
+# Usage:
+#   bash run_all.sh            # run every module
+#   bash run_all.sh --quick    # coarser time steps and fewer permutations
+#
+# Each module writes to its own results/ and figures/ directories.
+# The analysis window in config/ applies to every module: change it once
+# and re-run this script to retune everything.
+
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")"
+
+PYTHON=".venv/bin/python"
+if [ ! -x "$PYTHON" ]; then
+    echo "No virtual environment found. Run: uv sync" >&2
+    exit 1
+fi
+
+# --quick trades resolution for speed, for a smoke test of the pipeline.
+if [ "${1:-}" = "--quick" ]; then
+    TIME_STEP=48
+    NULL_REPEATS=5
+    MAP_NULL=50
+else
+    TIME_STEP=8
+    NULL_REPEATS=20
+    MAP_NULL=200
+fi
+
+echo "=============================================="
+echo " 0. Data and the train/test split"
+echo "=============================================="
+if [ ! -d data/12.aggregate_profiles ]; then
+    echo "Downloading the aggregate profiles ..."
+    bash 0.download_data/download_data.sh
+else
+    echo "data/12.aggregate_profiles is already present."
+fi
+"$PYTHON" 0.download_data/scripts/make_split.py
+
+echo
+echo "=============================================="
+echo " 1. Photobleaching and phototoxicity"
+echo "=============================================="
+# No --write-window here: cutting the window changes every later module, so
+# a person decides it after reading the report and the figure.
+"$PYTHON" 1.assess_photobleaching_and_clean/scripts/assess_photobleaching.py
+"$PYTHON" 1.assess_photobleaching_and_clean/scripts/plot_photobleaching.py
+
+echo
+echo "=============================================="
+echo " 2. EDA: mAP over time"
+echo "=============================================="
+"$PYTHON" -W ignore 2.EDA/scripts/run_map.py \
+    --time-step "$TIME_STEP" --null-size "$MAP_NULL"
+"$PYTHON" 2.EDA/scripts/plot_map.py
+"$PYTHON" 2.EDA/scripts/test_hci_advantage.py
+
+echo
+echo "=============================================="
+echo " 3. Onset timing: SYTOX vs HCI"
+echo "=============================================="
+"$PYTHON" -W ignore 3.compare_sytox_to_CL/scripts/onset_timing.py
+echo
+echo "--- the same comparison with cosine distance ---"
+"$PYTHON" -W ignore 3.compare_sytox_to_CL/scripts/onset_timing.py --metric cosine
+
+echo
+echo "=============================================="
+echo " 4. Predicting the death mode"
+echo "=============================================="
+"$PYTHON" -W ignore 4.predicting_cell_death_mode/scripts/train_death_mode.py \
+    --time-step "$TIME_STEP" --null-repeats "$NULL_REPEATS"
+"$PYTHON" 4.predicting_cell_death_mode/scripts/plot_death_mode.py
+"$PYTHON" -W ignore 4.predicting_cell_death_mode/scripts/death_mode_over_time.py \
+    --time-step "$TIME_STEP" --null-repeats 5 --block-shuffles 6
+"$PYTHON" 4.predicting_cell_death_mode/scripts/plot_death_mode_over_time.py
+"$PYTHON" -W ignore 4.predicting_cell_death_mode/scripts/test_plate_position.py \
+    --time-step "$TIME_STEP"
+
+echo
+echo "Done. Figures are in each module's figures/ directory."

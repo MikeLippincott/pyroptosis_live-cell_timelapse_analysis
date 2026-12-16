@@ -1,0 +1,82 @@
+# Module 4: predicting the death mode
+
+## Purpose
+
+SYTOX reports only that a membrane broke. It cannot say HOW a cell died. If
+HCI features predict the death mode and SYTOX features do not, the
+hypothesis is demonstrated rather than argued.
+
+## Design
+
+| Decision | Why |
+| --- | --- |
+| split by well, never by row | rows of one well at neighbouring timepoints are nearly identical |
+| train on canonical inducers only | UM5856 is the compound under study, so labelling it would assume the answer |
+| no time feature | otherwise the model answers "it is late, so it is dead" |
+| score per timepoint | pooled over the timelapse every feature set reaches 1.000 and the measure saturates |
+
+Trained on DMSO, nigericin + LPS and staurosporine. Flagellin, thapsigargin
+and every UM5856 arm are held out and predicted.
+
+## Scripts
+
+```bash
+python scripts/train_death_mode.py --time-step 8 --null-repeats 20
+python scripts/plot_death_mode.py
+python scripts/death_mode_over_time.py --time-step 8 --block-shuffles 6
+python scripts/plot_death_mode_over_time.py
+python scripts/test_plate_position.py
+```
+
+## What it found
+
+Scored one timepoint at a time, leave-one-well-out over 16 labelled wells:
+
+| Feature set | Early (tp<100) | Late (tp>=100) | First holds 0.8 |
+| --- | --- | --- | --- |
+| HCI | 0.744 | 0.902 | tp 49 |
+| SYTOX | 0.517 | 0.873 | tp 89 |
+| shape only | 0.662 | 0.647 | tp 73 |
+| shuffled null | 0.294 | - | never |
+
+Before timepoint 50 SYTOX averages 0.385 against a 0.294 null: it cannot
+separate the death modes at all. HCI averages 0.627 over the same window.
+
+### The held-out compounds
+
+A model that never saw these compounds, mean predicted probability:
+
+| Compound | HCI call | SYTOX call |
+| --- | --- | --- |
+| UM5856 10 uM | pyroptosis 0.55 | apoptosis 0.63 |
+| UM5856 3 uM | pyroptosis 0.50 | apoptosis 0.48 |
+| UM5856 10 + MCC950 | control 0.87 | control 0.58 |
+| UM5856 3 + MCC950 | control 0.87 | control 0.68 |
+| Flagellin 1 / 0.1 uM | control 0.80 / 0.81 | control 0.67 / 0.60 |
+| Thapsigargin 1 uM | control 0.75 | control 0.66 |
+
+MCC950 inhibits the NLRP3 inflammasome. HCI calls UM5856 pyroptotic and the
+MCC950 arms rescued to control, which is the coherent story. SYTOX calls the
+same compound apoptotic.
+
+Flagellin reads as control at both doses, so it appears not to have killed
+these cells.
+
+## The caution that matters most
+
+The absolute accuracies are inflated by the plate layout, and the inflation
+is NOT the same for the two feature sets:
+
+| Feature set | Real | Grouping floor | Gain from correct labels |
+| --- | --- | --- | --- |
+| HCI | 0.847 | 0.724 | +0.123 |
+| SYTOX | 0.778 | 0.593 | +0.185 |
+
+The grouping floor is what a model reaches when labels are moved between
+treatments but replicate blocks stay intact. HCI scores higher partly
+because HCI features make replicate wells resemble each other more, whatever
+the label means. Above its own floor, SYTOX gains more.
+
+So the pooled comparison does not survive the correction. The early-window
+result is where the claim rests, because pooling mixes the window where
+SYTOX is near chance with the window where both readouts work.
