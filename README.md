@@ -213,10 +213,28 @@ pooled comparison "HCI 0.847 beats SYTOX 0.778" does not survive this
 correction, and an earlier version of this README was wrong to claim the
 confound cancels in the difference.
 
-Whether the EARLY-window advantage survives the same correction is being
-measured; the early result is where the claim actually rests, because
-pooling over timepoints mixes the window where SYTOX is near chance with
-the window where both readouts work.
+Measured in the EARLY window on its own, where the claim actually rests,
+the correction reverses. Per timepoint before tp 100, gain above each
+feature set's own grouping floor:
+
+| Feature set | Real | Grouping floor | Gain | Above floor | p |
+| --- | --- | --- | --- | --- | --- |
+| HCI | 0.744 | 0.659 | **+0.085** | 85% of tp | 0.0067 |
+| HCI + SYTOX | 0.733 | 0.650 | +0.083 | 77% | 0.013 |
+| shape | 0.662 | 0.593 | +0.069 | 62% | 0.15 |
+| SYTOX | 0.517 | 0.579 | **-0.061** | 23% | 0.92 |
+
+**SYTOX scores BELOW its own grouping floor early.** Moving the labels
+between treatments does better than the real labels, so SYTOX carries no
+death-mode information at all before timepoint 100: its 0.517 is replicate
+grouping and nothing else.
+
+HCI minus SYTOX in gain above floor: +0.146, HCI larger at 92% of
+timepoints, p = 0.00037.
+
+So the early advantage survives the confound correction, and is cleaner
+than the raw accuracies suggested. The pooled comparison fails only because
+pooling mixes this window with the late one where SYTOX works well.
 
 For the next plate, scatter each treatment's replicates across the plate.
 That one change makes the three partitions different and the confound

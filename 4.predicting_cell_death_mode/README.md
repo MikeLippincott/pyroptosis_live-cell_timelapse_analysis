@@ -77,6 +77,18 @@ treatments but replicate blocks stay intact. HCI scores higher partly
 because HCI features make replicate wells resemble each other more, whatever
 the label means. Above its own floor, SYTOX gains more.
 
-So the pooled comparison does not survive the correction. The early-window
-result is where the claim rests, because pooling mixes the window where
-SYTOX is near chance with the window where both readouts work.
+So the pooled comparison does not survive the correction. But the early
+window, where the claim rests, reverses it:
+
+| Feature set | Real | Grouping floor | Gain | p |
+| --- | --- | --- | --- | --- |
+| HCI | 0.744 | 0.659 | +0.085 | 0.0067 |
+| SYTOX | 0.517 | 0.579 | -0.061 | 0.92 |
+
+SYTOX scores BELOW its own grouping floor early: moving the labels between
+treatments beats the real labels, so SYTOX carries no death-mode
+information at all before timepoint 100. HCI minus SYTOX in gain above
+floor is +0.146, HCI larger at 92% of timepoints, p = 0.00037.
+
+Measured on 13 timepoints with 6 block shuffles each, so the floors are
+estimated coarsely. The sign and size are stable, the third decimal is not.
