@@ -218,3 +218,12 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# downloaded data (see 0.download_data)
+data/
+
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/

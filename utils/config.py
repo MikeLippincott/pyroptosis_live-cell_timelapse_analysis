@@ -1,0 +1,224 @@
+"""Configuration and the shared analysis window.
+
+Every module reads its settings from here, so a change in one place applies
+everywhere. The analysis window is the clearest example: module 1 measures
+photobleaching and phototoxicity, writes its recommendation to
+config/analysis_window.yaml, and all later modules then use that range.
+"""
+
+from __future__ import annotations
+
+import datetime as _dt
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+CONFIG_DIR_NAME = "config"
+CONFIG_FILE_NAME = "analysis_config.yaml"
+WINDOW_FILE_NAME = "analysis_window.yaml"
+
+
+def repo_root() -> Path:
+    """Return the repository root, found from this file's location."""
+    return Path(__file__).resolve().parent.parent
+
+
+def _config_dir() -> Path:
+    return repo_root() / CONFIG_DIR_NAME
+
+
+@dataclass(frozen=True)
+class AnalysisWindow:
+    """The inclusive range of timepoints that every module analyzes.
+
+    Attributes:
+        start_timepoint: First timepoint to keep, 1-indexed and inclusive.
+        end_timepoint: Last timepoint to keep, inclusive.
+        source: Where the window came from, for provenance in figures.
+        reason: Why the window was cut, if it was.
+    """
+
+    start_timepoint: int
+    end_timepoint: int
+    source: str = "unknown"
+    reason: str = ""
+
+    def __post_init__(self) -> None:
+        if self.start_timepoint < 1:
+            raise ValueError(
+                f"start_timepoint must be 1 or more, got {self.start_timepoint}"
+            )
+        if self.end_timepoint < self.start_timepoint:
+            raise ValueError(
+                f"end_timepoint ({self.end_timepoint}) is before "
+                f"start_timepoint ({self.start_timepoint})"
+            )
+
+    @property
+    def n_timepoints(self) -> int:
+        """Number of timepoints in the window."""
+        return self.end_timepoint - self.start_timepoint + 1
+
+    def label(self) -> str:
+        """Return a short string for a figure caption."""
+        return (
+            f"timepoints {self.start_timepoint}-{self.end_timepoint} "
+            f"(n={self.n_timepoints}; {self.source})"
+        )
+
+
+class Config:
+    """Loaded configuration, with the analysis window resolved.
+
+    The window comes from config/analysis_window.yaml when that file exists,
+    and from the analysis_window block of analysis_config.yaml otherwise.
+    """
+
+    def __init__(self, raw: dict[str, Any], window: AnalysisWindow) -> None:
+        self._raw = raw
+        self.window = window
+
+    def __repr__(self) -> str:
+        return f"Config(window={self.window.label()!r})"
+
+    # -- raw access -----------------------------------------------------
+
+    def get(self, *keys: str, default: Any = None) -> Any:
+        """Return a nested config value, or default when any key is missing."""
+        node: Any = self._raw
+        for key in keys:
+            if not isinstance(node, dict) or key not in node:
+                return default
+            node = node[key]
+        return node
+
+    # -- resolved paths -------------------------------------------------
+
+    @property
+    def aggregate_dir(self) -> Path:
+        """Directory holding the downloaded aggregate profiles."""
+        raw_path = Path(self.get("data", "aggregate_dir", default="data/12.aggregate_profiles"))
+        return raw_path if raw_path.is_absolute() else repo_root() / raw_path
+
+    @property
+    def plate(self) -> str:
+        """Plate directory name, for example plate_2."""
+        return str(self.get("data", "plate", default="plate_2"))
+
+    @property
+    def default_profile(self) -> str:
+        """Which profile file modules load by default."""
+        return str(self.get("data", "default_profile", default="feature_selected"))
+
+    # -- channels -------------------------------------------------------
+
+    @property
+    def hci_channels(self) -> list[str]:
+        """Channels treated as high-content imaging (HCI) stains."""
+        channels = list(self.get("channels", "hci", default=["CL488", "CL640", "NucleoLive"]))
+        if self.get("channels", "hci_excludes_nucleolive", default=False):
+            channels = [c for c in channels if c != "NucleoLive"]
+        return channels
+
+    @property
+    def single_marker_channels(self) -> list[str]:
+        """Channels treated as the single-marker comparison, normally SYTOX."""
+        return list(self.get("channels", "single_marker", default=["SYTOXGreen"]))
+
+    @property
+    def minutes_per_timepoint(self) -> float | None:
+        """Minutes between timepoints, or None while it is unconfirmed."""
+        value = self.get("time", "minutes_per_timepoint")
+        return None if value is None else float(value)
+
+
+def load_config(config_path: Path | None = None) -> Config:
+    """Load the shared config and resolve the analysis window.
+
+    Args:
+        config_path: Path to analysis_config.yaml. Defaults to the
+            config/ directory at the repository root.
+
+    Returns:
+        A Config with .window already resolved.
+
+    Raises:
+        FileNotFoundError: When the config file does not exist.
+    """
+    path = config_path or (_config_dir() / CONFIG_FILE_NAME)
+    if not path.is_file():
+        raise FileNotFoundError(
+            f"Config file not found: {path}. "
+            "It should be committed at config/analysis_config.yaml."
+        )
+    with path.open("r", encoding="utf-8") as handle:
+        raw = yaml.safe_load(handle) or {}
+    return Config(raw, _resolve_window(raw))
+
+
+def _resolve_window(raw: dict[str, Any]) -> AnalysisWindow:
+    """Return the window from the override file, else the config fallback."""
+    override = _config_dir() / WINDOW_FILE_NAME
+    if override.is_file():
+        with override.open("r", encoding="utf-8") as handle:
+            data = yaml.safe_load(handle) or {}
+        return AnalysisWindow(
+            start_timepoint=int(data["start_timepoint"]),
+            end_timepoint=int(data["end_timepoint"]),
+            source=str(data.get("source", "config/analysis_window.yaml")),
+            reason=str(data.get("reason", "")),
+        )
+    fallback = raw.get("analysis_window") or {}
+    return AnalysisWindow(
+        start_timepoint=int(fallback.get("start_timepoint", 1)),
+        end_timepoint=int(fallback.get("end_timepoint", 288)),
+        source=str(fallback.get("source", "analysis_config.yaml fallback")),
+        reason=str(fallback.get("reason", "")),
+    )
+
+
+def write_analysis_window(
+    start_timepoint: int,
+    end_timepoint: int,
+    source: str,
+    reason: str,
+    extra: dict[str, Any] | None = None,
+) -> Path:
+    """Write the analysis window that all later modules will use.
+
+    Module 1 calls this after measuring photobleaching and phototoxicity.
+
+    Args:
+        start_timepoint: First timepoint to keep, 1-indexed and inclusive.
+        end_timepoint: Last timepoint to keep, inclusive.
+        source: Which module or person set the window.
+        reason: Why the window was cut to this range.
+        extra: Optional supporting numbers to record alongside it.
+
+    Returns:
+        The path that was written.
+    """
+    # Validate before writing, so a bad window never reaches the other modules.
+    window = AnalysisWindow(start_timepoint, end_timepoint, source, reason)
+    payload: dict[str, Any] = {
+        "start_timepoint": window.start_timepoint,
+        "end_timepoint": window.end_timepoint,
+        "source": window.source,
+        "reason": window.reason,
+        "written_at": _dt.datetime.now().isoformat(timespec="seconds"),
+    }
+    if extra:
+        payload["evidence"] = extra
+
+    path = _config_dir() / WINDOW_FILE_NAME
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8") as handle:
+        handle.write(
+            "# Analysis window used by every module.\n"
+            "# Written by a module, but safe to edit by hand: edit the\n"
+            "# timepoints and every module picks up the change on its next run.\n"
+        )
+        yaml.safe_dump(payload, handle, default_flow_style=False, sort_keys=False)
+    return path

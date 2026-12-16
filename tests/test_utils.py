@@ -1,0 +1,358 @@
+"""Tests for the shared infrastructure in utils/.
+
+Run:
+    .venv/bin/python -m pytest tests -q
+"""
+
+from __future__ import annotations
+
+import pandas as pd
+import pytest
+
+from utils.config import AnalysisWindow
+from utils.data_loading import (
+    aggregate_fovs,
+    channel_of,
+    feature_columns,
+    feature_sets,
+    group_features_by_channel,
+    restrict_to_window,
+)
+from utils.labels import CONTROL, add_treatment_columns, treatment_name
+from utils.splits import WellSplit, add_split_column, make_well_split
+
+
+# -- analysis window ----------------------------------------------------
+
+
+def test_window_rejects_reversed_range():
+    with pytest.raises(ValueError, match="before"):
+        AnalysisWindow(start_timepoint=50, end_timepoint=10)
+
+
+def test_window_rejects_zero_start():
+    with pytest.raises(ValueError, match="1 or more"):
+        AnalysisWindow(start_timepoint=0, end_timepoint=10)
+
+
+def test_window_counts_timepoints_inclusively():
+    assert AnalysisWindow(5, 10).n_timepoints == 6
+
+
+def test_restrict_to_window_keeps_only_the_window():
+    frame = pd.DataFrame({"Metadata_Time": [1, 5, 10, 20]})
+    out = restrict_to_window(frame, AnalysisWindow(5, 10))
+    assert out["Metadata_Time"].tolist() == [5, 10]
+
+
+def test_restrict_to_window_raises_when_nothing_is_left():
+    frame = pd.DataFrame({"Metadata_Time": [1, 2, 3]})
+    with pytest.raises(ValueError, match="removed every row"):
+        restrict_to_window(frame, AnalysisWindow(100, 200))
+
+
+# -- feature grouping ---------------------------------------------------
+
+
+def test_channel_of_finds_the_channel():
+    assert channel_of("Cells_Intensity_MeanIntensity_CL488") == "CL488"
+    assert channel_of("Nuclei_Granularity_3_SYTOXGreen") == "SYTOXGreen"
+
+
+def test_channel_of_returns_none_for_shape_features():
+    assert channel_of("Nuclei_AreaShape_Area") is None
+
+
+def test_channel_of_rejects_an_ambiguous_feature():
+    with pytest.raises(ValueError, match="several channels"):
+        channel_of("Cells_Correlation_CL488_SYTOXGreen")
+
+
+def test_feature_columns_drops_metadata():
+    columns = ["Metadata_Well", "Cells_AreaShape_Area"]
+    assert feature_columns(columns) == ["Cells_AreaShape_Area"]
+
+
+def test_group_features_by_channel_covers_every_feature():
+    features = [
+        "Cells_Intensity_MeanIntensity_CL488",
+        "Nuclei_Granularity_3_SYTOXGreen",
+        "Nuclei_AreaShape_Area",
+    ]
+    groups = group_features_by_channel(features)
+    assert groups["CL488"] == ["Cells_Intensity_MeanIntensity_CL488"]
+    assert groups["shape"] == ["Nuclei_AreaShape_Area"]
+    assert sum(len(v) for v in groups.values()) == len(features)
+
+
+def test_feature_sets_separates_hci_from_the_single_marker():
+    class FakeConfig:
+        hci_channels = ["CL488", "CL640", "NucleoLive"]
+        single_marker_channels = ["SYTOXGreen"]
+
+    features = [
+        "Cells_Intensity_MeanIntensity_CL488",
+        "Nuclei_Granularity_3_SYTOXGreen",
+        "Nuclei_AreaShape_Area",
+    ]
+    sets = feature_sets(FakeConfig(), features)
+    assert sets["hci"] == ["Cells_Intensity_MeanIntensity_CL488"]
+    assert sets["single_marker"] == ["Nuclei_Granularity_3_SYTOXGreen"]
+    assert sets["shape"] == ["Nuclei_AreaShape_Area"]
+    assert len(sets["all"]) == 3
+    # The combined set must not double count or drop a feature.
+    assert len(sets["hci_and_single_marker"]) == 2
+
+
+# -- FOV aggregation ----------------------------------------------------
+
+
+def _fov_frame() -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "Metadata_Well": ["B2"] * 4 + ["C2"] * 2,
+            "Metadata_FOV": ["1", "2", "3", "4", "1", "2"],
+            "Metadata_Time": [1, 1, 1, 1, 1, 1],
+            "Metadata_Inducer1": ["DMSO"] * 4 + ["UM5856"] * 2,
+            "feature": [1.0, 2.0, 3.0, 4.0, 10.0, 20.0],
+        }
+    )
+
+
+def test_aggregate_fovs_makes_one_row_per_well_and_timepoint():
+    out = aggregate_fovs(_fov_frame(), ["feature"])
+    assert len(out) == 2
+    assert set(out["Metadata_Well"]) == {"B2", "C2"}
+
+
+def test_aggregate_fovs_records_how_many_fovs_contributed():
+    out = aggregate_fovs(_fov_frame(), ["feature"]).set_index("Metadata_Well")
+    # C2 has only 2 FOVs here, which is how the missing C3 FOV 1 shows up.
+    assert out.loc["B2", "Metadata_n_fov"] == 4
+    assert out.loc["C2", "Metadata_n_fov"] == 2
+
+
+def test_aggregate_fovs_keeps_the_treatment_metadata():
+    out = aggregate_fovs(_fov_frame(), ["feature"]).set_index("Metadata_Well")
+    assert out.loc["B2", "Metadata_Inducer1"] == "DMSO"
+
+
+def test_aggregate_fovs_rejects_an_unknown_method():
+    with pytest.raises(ValueError, match="median"):
+        aggregate_fovs(_fov_frame(), ["feature"], method="sum")
+
+
+# -- labels -------------------------------------------------------------
+
+
+def _treatment_row(**kwargs) -> pd.Series:
+    base = {
+        "Metadata_Inducer1": "DMSO",
+        "Metadata_Inducer1_dose": 0.15,
+        "Metadata_Inducer2": "DMSO",
+        "Metadata_Inducer2_dose": 0.15,
+        "Metadata_Inhibitor": "DMSO",
+        "Metadata_Inhibitor_dose": 0.15,
+    }
+    base.update(kwargs)
+    return pd.Series(base)
+
+
+def test_treatment_name_of_an_all_dmso_well_is_the_control():
+    assert treatment_name(_treatment_row()) == "DMSO"
+
+
+def test_treatment_name_joins_an_inducer_pair():
+    row = _treatment_row(
+        Metadata_Inducer1="Nigericin",
+        Metadata_Inducer1_dose=5.0,
+        Metadata_Inducer2="LPS",
+        Metadata_Inducer2_dose=1.0,
+    )
+    assert treatment_name(row) == "Nigericin_5+LPS_1"
+
+
+def test_treatment_name_includes_the_inhibitor():
+    row = _treatment_row(
+        Metadata_Inducer1="UM5856",
+        Metadata_Inducer1_dose=10.0,
+        Metadata_Inhibitor="MCC950",
+        Metadata_Inhibitor_dose=10.0,
+    )
+    assert treatment_name(row) == "UM5856_10+MCC950_10"
+
+
+def test_treatment_name_keeps_a_fractional_dose():
+    row = _treatment_row(
+        Metadata_Inducer1="Staurosporin", Metadata_Inducer1_dose=0.1
+    )
+    assert treatment_name(row) == "Staurosporin_0.1"
+
+
+def _labelled_frame() -> pd.DataFrame:
+    rows = [
+        _treatment_row(),
+        _treatment_row(
+            Metadata_Inducer1="Staurosporin", Metadata_Inducer1_dose=1.0
+        ),
+        _treatment_row(Metadata_Inducer1="UM5856", Metadata_Inducer1_dose=10.0),
+    ]
+    frame = pd.DataFrame(rows)
+    frame["Metadata_Well"] = ["B2", "I2", "C2"]
+    return frame
+
+
+def test_add_treatment_columns_labels_only_the_confident_treatments():
+    out = add_treatment_columns(_labelled_frame()).set_index("Metadata_Well")
+    assert out.loc["B2", "Metadata_death_mode"] == CONTROL
+    assert out.loc["I2", "Metadata_death_mode"] == "apoptosis"
+    # UM5856 is the compound under study, so it carries no training label.
+    assert pd.isna(out.loc["C2", "Metadata_death_mode"])
+
+
+def test_add_treatment_columns_rejects_an_unlisted_treatment():
+    frame = _labelled_frame()
+    frame.loc[0, "Metadata_Inducer1"] = "SomeNewDrug"
+    with pytest.raises(ValueError, match="DEATH_MODE_LABELS"):
+        add_treatment_columns(frame)
+
+
+# -- splits -------------------------------------------------------------
+
+
+def _split_frame() -> pd.DataFrame:
+    """Three wells per labelled treatment, plus a held-out treatment."""
+    records = []
+    plan = [
+        ("DMSO", {}, ["B2", "F4", "M3"]),
+        (
+            "Staurosporin_1",
+            {"Metadata_Inducer1": "Staurosporin", "Metadata_Inducer1_dose": 1.0},
+            ["I2", "J2", "K2"],
+        ),
+        (
+            "Nigericin_5+LPS_1",
+            {
+                "Metadata_Inducer1": "Nigericin",
+                "Metadata_Inducer1_dose": 5.0,
+                "Metadata_Inducer2": "LPS",
+                "Metadata_Inducer2_dose": 1.0,
+            },
+            ["G3", "H3", "I3"],
+        ),
+        (
+            "UM5856_10",
+            {"Metadata_Inducer1": "UM5856", "Metadata_Inducer1_dose": 10.0},
+            ["C2", "D2", "E2"],
+        ),
+    ]
+    for _, overrides, wells in plan:
+        for well in wells:
+            row = _treatment_row(**overrides).to_dict()
+            row["Metadata_Well"] = well
+            records.append(row)
+    return add_treatment_columns(pd.DataFrame(records))
+
+
+def test_make_well_split_holds_back_one_well_per_labelled_treatment():
+    split = make_well_split(_split_frame(), seed=0)
+    # 3 labelled treatments, one test well each.
+    assert len(split.test) == 3
+    assert len(split.train) == 6
+
+
+def test_make_well_split_holds_out_the_compound_under_study():
+    split = make_well_split(_split_frame(), seed=0)
+    assert set(split.held_out) == {"C2", "D2", "E2"}
+
+
+def test_make_well_split_never_puts_a_well_in_two_parts():
+    split = make_well_split(_split_frame(), seed=0)
+    parts = split.train + split.test + split.held_out
+    assert len(parts) == len(set(parts)) == 12
+
+
+def test_make_well_split_is_reproducible_for_a_seed():
+    first = make_well_split(_split_frame(), seed=7)
+    second = make_well_split(_split_frame(), seed=7)
+    assert first.test == second.test
+
+
+def test_make_well_split_rejects_too_few_wells_to_test():
+    with pytest.raises(ValueError, match="too few"):
+        make_well_split(_split_frame(), seed=0, test_wells_per_treatment=3)
+
+
+def test_make_well_split_requires_the_label_columns():
+    with pytest.raises(ValueError, match="add_treatment_columns"):
+        make_well_split(pd.DataFrame({"Metadata_Well": ["B2"]}))
+
+
+def test_split_round_trips_through_json(tmp_path):
+    split = make_well_split(_split_frame(), seed=3)
+    path = split.to_json(tmp_path / "split.json")
+    assert WellSplit.from_json(path).test == split.test
+
+
+def test_add_split_column_rejects_an_unassigned_well():
+    split = WellSplit(train=["B2"], test=["I2"], held_out=[])
+    frame = pd.DataFrame({"Metadata_Well": ["B2", "I2", "ZZ99"]})
+    with pytest.raises(ValueError, match="ZZ99"):
+        add_split_column(frame, split)
+
+
+def test_add_split_column_labels_every_row():
+    split = WellSplit(train=["B2"], test=["I2"], held_out=["C2"])
+    frame = pd.DataFrame({"Metadata_Well": ["B2", "I2", "C2"]})
+    out = add_split_column(frame, split)
+    assert out["Metadata_split"].tolist() == ["train", "test", "held_out"]
+
+
+# -- module 1: control drift onset --------------------------------------
+
+
+def test_find_drift_onset_returns_none_for_a_flat_trace():
+    import numpy as np
+
+    from importlib import import_module
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(
+        0,
+        str(Path(__file__).resolve().parents[1] / "1.assess_photobleaching_and_clean" / "scripts"),
+    )
+    module = import_module("assess_photobleaching")
+
+    rng = np.random.default_rng(0)
+    timepoints = np.arange(1, 201)
+    values = rng.normal(0, 0.01, size=200)
+    assert module.find_drift_onset(timepoints, values) is None
+
+
+def test_find_drift_onset_finds_a_sustained_departure():
+    import numpy as np
+    from importlib import import_module
+
+    module = import_module("assess_photobleaching")
+
+    rng = np.random.default_rng(0)
+    timepoints = np.arange(1, 201)
+    values = rng.normal(0, 0.01, size=200)
+    values[120:] += 5.0  # a large, sustained shift
+    onset = module.find_drift_onset(timepoints, values)
+    assert onset is not None
+    assert 118 <= onset <= 124
+
+
+def test_find_drift_onset_ignores_a_single_spike():
+    import numpy as np
+    from importlib import import_module
+
+    module = import_module("assess_photobleaching")
+
+    rng = np.random.default_rng(0)
+    timepoints = np.arange(1, 201)
+    values = rng.normal(0, 0.01, size=200)
+    values[150] += 5.0  # one noisy frame only
+    assert module.find_drift_onset(timepoints, values) is None

@@ -1,0 +1,64 @@
+{
+  "profile": "normalized",
+  "n_timepoints": 288,
+  "control_wells": [
+    "B2",
+    "F4",
+    "M3",
+    "M4"
+  ],
+  "photobleaching": [
+    {
+      "channel": "CL488",
+      "n_features": 12,
+      "first_value": -0.29575745094849704,
+      "last_value": 1.3487609419051934,
+      "change_in_sd": 1.6445183928536904,
+      "slope_per_timepoint": 0.007264112389669988,
+      "r_squared": 0.9564886112624487,
+      "drift_onset_timepoint": 70
+    },
+    {
+      "channel": "CL640",
+      "n_features": 12,
+      "first_value": -0.24603801556414318,
+      "last_value": -1.5147738268794018,
+      "change_in_sd": -1.2687358113152585,
+      "slope_per_timepoint": -0.004392666032372515,
+      "r_squared": 0.8422412779118112,
+      "drift_onset_timepoint": 88
+    },
+    {
+      "channel": "NucleoLive",
+      "n_features": 12,
+      "first_value": -0.14078395710039682,
+      "last_value": -0.7213990669905024,
+      "change_in_sd": -0.5806151098901056,
+      "slope_per_timepoint": -0.0023414049953263574,
+      "r_squared": 0.9228683026767821,
+      "drift_onset_timepoint": 169
+    },
+    {
+      "channel": "SYTOXGreen",
+      "n_features": 12,
+      "first_value": -0.15237084062212716,
+      "last_value": 0.44741533858758686,
+      "change_in_sd": 0.599786179209714,
+      "slope_per_timepoint": 0.0021090939213218433,
+      "r_squared": 0.7304962261050555,
+      "drift_onset_timepoint": 174
+    }
+  ],
+  "phototoxicity": {
+    "cell_count": {
+      "first_value": 365.5,
+      "last_value": 638.0,
+      "percent_change": 74.55540355677155
+    }
+  },
+  "recommended_window": {
+    "start": 1,
+    "end": 69,
+    "reason": "Control wells drift without any drug (CL488 control intensity rose 1.64 SD; CL640 control intensity fell 1.27 SD; NucleoLive control intensity fell 0.58 SD; SYTOXGreen control intensity rose 0.60 SD). The earliest control drift is CL488 at timepoint 70 (all onsets: CL488 at 70, CL640 at 88, NucleoLive at 169, SYTOXGreen at 174), so the window ends just before it. Past that point a control well and a treated well cannot be told apart safely. This is a PROPOSED cut: review the figure and set the final range by hand in config/analysis_window.yaml (see ANALYSIS_PLAN.md, Q1.3 and Q1.5)."
+  }
+}

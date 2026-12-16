@@ -1,0 +1,53 @@
+# Shared configuration for every module.
+#
+# The analysis window is the range of timepoints that all modules use.
+# Module 1 measures photobleaching and phototoxicity and writes its
+# recommendation to config/analysis_window.yaml. That file overrides the
+# window below. Edit either file to retune every module at once.
+
+data:
+  # Directory that holds the downloaded aggregate profiles.
+  # Relative paths are resolved against the repository root.
+  aggregate_dir: data/12.aggregate_profiles
+  plate: plate_2
+  # "feature_selected" (1206 features, uneven per channel) or
+  # "normalized" (2171 features, 465 per channel - fairer channel comparison).
+  default_profile: feature_selected
+
+time:
+  # Minutes per timepoint. UNCONFIRMED: the upstream README says ~11 min,
+  # but the data has 288 timepoints over a stated 20 h. Until this is
+  # confirmed, modules plot frame numbers and use this only for labels.
+  minutes_per_timepoint: null
+  minutes_per_timepoint_is_confirmed: false
+
+# Fallback analysis window, used when config/analysis_window.yaml is absent.
+# Timepoints are 1-indexed and inclusive.
+analysis_window:
+  start_timepoint: 1
+  end_timepoint: 288
+  source: default (no photobleaching assessment yet)
+
+channels:
+  # Channels grouped by how the hypothesis treats them.
+  hci: [CL488, CL640, NucleoLive]
+  single_marker: [SYTOXGreen]
+  # NucleoLive is a nuclear stain, so it sits between HCI and single marker.
+  # Set hci_excludes_nucleolive to true to test ChromaLIVE on its own.
+  hci_excludes_nucleolive: false
+
+wells:
+  # Wells to drop everywhere, with the reason.
+  exclude: {}
+  # Well C3 FOV 1 is missing from the profiles (thapsigargin 1 uM).
+  known_incomplete:
+    C3: [1]
+
+split:
+  # First-pass train/test split. Held-out treatments are never trained on,
+  # so the death-mode model is tested on compounds it has not seen.
+  random_seed: 0
+  # Treatments whose death mode is the question, not the label.
+  holdout_treatments: [UM5856_10, UM5856_3]
+  # Fraction of training wells kept for validation, split by well.
+  validation_fraction: 0.25
