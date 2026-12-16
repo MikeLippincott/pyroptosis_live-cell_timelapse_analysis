@@ -19,6 +19,7 @@ Run:
 from __future__ import annotations
 
 import argparse
+import pathlib
 import sys
 from pathlib import Path
 
@@ -103,6 +104,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Score every Nth timepoint.",
     )
     parser.add_argument("--seed", type=int, default=0, help="Random seed.")
+    parser.add_argument(
+        "--output",
+        default=None,
+        help="Where to write the results. Use it to keep a run under one "
+        "analysis window from overwriting another.",
+    )
     parser.add_argument(
         "--max-timepoint",
         type=int,
@@ -208,7 +215,12 @@ def main(argv: list[str] | None = None) -> int:
     results = pd.DataFrame(records)
     results_dir = repo_root() / "4.predicting_cell_death_mode" / "results"
     results_dir.mkdir(parents=True, exist_ok=True)
-    out_path = results_dir / "death_mode_over_time.parquet"
+    out_path = (
+        pathlib.Path(args.output)
+        if args.output
+        else results_dir / "death_mode_over_time.parquet"
+    )
+    out_path.parent.mkdir(parents=True, exist_ok=True)
     results.to_parquet(out_path, index=False)
 
     print("\nMean balanced accuracy over time, by feature set")

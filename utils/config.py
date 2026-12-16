@@ -9,6 +9,7 @@ config/analysis_window.yaml, and all later modules then use that range.
 from __future__ import annotations
 
 import datetime as _dt
+import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -26,6 +27,15 @@ def repo_root() -> Path:
 
 
 def _config_dir() -> Path:
+    """Return the config directory.
+
+    PYROPTOSIS_CONFIG_DIR overrides it. That exists so a test can exercise
+    the window round trip without writing into the real config directory,
+    where the file it leaves behind would silently retune every module.
+    """
+    override = os.environ.get("PYROPTOSIS_CONFIG_DIR")
+    if override:
+        return Path(override)
     return repo_root() / CONFIG_DIR_NAME
 
 

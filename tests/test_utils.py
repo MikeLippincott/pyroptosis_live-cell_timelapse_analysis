@@ -732,3 +732,91 @@ def test_control_distance_traces_needs_control_wells():
     )
     with pytest.raises(ValueError, match="No control wells"):
         module.control_distance_traces(frame, ["f1"], baseline_timepoints=1)
+
+
+# -- the shared analysis window, end to end ------------------------------
+
+
+@pytest.fixture
+def isolated_config(tmp_path, monkeypatch):
+    """Point the config directory at a temporary copy.
+
+    Without this a round-trip test would write a real
+    config/analysis_window.yaml and silently retune every module.
+    """
+    import shutil
+
+    from utils.config import CONFIG_FILE_NAME, repo_root
+
+    config_dir = tmp_path / "config"
+    config_dir.mkdir()
+    shutil.copy(
+        repo_root() / "config" / CONFIG_FILE_NAME,
+        config_dir / CONFIG_FILE_NAME,
+    )
+    monkeypatch.setenv("PYROPTOSIS_CONFIG_DIR", str(config_dir))
+    return config_dir
+
+
+def test_window_falls_back_to_the_committed_config(isolated_config):
+    """With no override file, the window comes from analysis_config.yaml."""
+    from utils.config import load_config
+
+    config = load_config(isolated_config / "analysis_config.yaml")
+    assert config.window.start_timepoint == 1
+    assert config.window.end_timepoint == 288
+
+
+def test_writing_a_window_changes_what_every_module_reads(isolated_config):
+    """The round trip the whole repository depends on."""
+    from utils.config import load_config, write_analysis_window
+
+    written = write_analysis_window(
+        start_timepoint=1,
+        end_timepoint=69,
+        source="test",
+        reason="control drift begins at timepoint 70",
+    )
+    assert written.parent == isolated_config
+
+    config = load_config(isolated_config / "analysis_config.yaml")
+    assert config.window.start_timepoint == 1
+    assert config.window.end_timepoint == 69
+    assert config.window.source == "test"
+    # The reason travels with the window so a figure can state WHY it was
+    # cut, not only what it was cut to.
+    assert "control drift" in config.window.reason
+
+
+def test_an_invalid_window_is_never_written(isolated_config):
+    """Validation happens before the file is written, not after."""
+    from utils.config import WINDOW_FILE_NAME, write_analysis_window
+
+    with pytest.raises(ValueError):
+        write_analysis_window(
+            start_timepoint=100,
+            end_timepoint=50,
+            source="test",
+            reason="reversed",
+        )
+    assert not (isolated_config / WINDOW_FILE_NAME).is_file()
+
+
+def test_a_written_window_actually_restricts_data(isolated_config):
+    """End to end: write a window, then load data through it."""
+    from utils.config import load_config, write_analysis_window
+    from utils.data_loading import restrict_to_window
+
+    write_analysis_window(
+        start_timepoint=5,
+        end_timepoint=10,
+        source="test",
+        reason="a slice in the middle",
+    )
+    config = load_config(isolated_config / "analysis_config.yaml")
+
+    frame = pd.DataFrame({"Metadata_Time": range(1, 21), "value": range(20)})
+    restricted = restrict_to_window(frame, config.window)
+    assert restricted["Metadata_Time"].min() == 5
+    assert restricted["Metadata_Time"].max() == 10
+    assert len(restricted) == 6
