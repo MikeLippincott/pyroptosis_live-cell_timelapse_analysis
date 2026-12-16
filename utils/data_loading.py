@@ -239,17 +239,18 @@ def aggregate_fovs(
     group_keys = ["Metadata_Well", "Metadata_Time"]
     present_features = [f for f in features if f in frame.columns]
 
-    aggregated = frame.groupby(group_keys, observed=True)[present_features].agg(method)
-    counts = frame.groupby(group_keys, observed=True)["Metadata_FOV"].nunique()
-    aggregated["Metadata_n_fov"] = counts
+    grouped = frame.groupby(group_keys, observed=True)
+    aggregated = grouped[present_features].agg(method)
+    counts = grouped["Metadata_FOV"].nunique().rename("Metadata_n_fov")
 
     # Treatment metadata is constant within a well, so take the first value.
     treatment_cols = [c for c in TREATMENT_COLUMNS if c in frame.columns]
-    if treatment_cols:
-        treatments = frame.groupby(group_keys, observed=True)[treatment_cols].first()
-        aggregated = treatments.join(aggregated)
+    pieces = [grouped[treatment_cols].first()] if treatment_cols else []
+    pieces.extend([counts, aggregated])
 
-    return aggregated.reset_index()
+    # Concatenate once. Assigning columns one at a time onto a frame that is
+    # thousands of columns wide fragments it and is slow.
+    return pd.concat(pieces, axis=1).reset_index()
 
 
 def drop_degenerate_features(
