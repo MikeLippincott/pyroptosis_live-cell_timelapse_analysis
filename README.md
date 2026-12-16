@@ -28,6 +28,54 @@ We hypothesize that the HCI stains detect biological signal **before** SYTOX upt
 
 The full plan and the open questions are in [ANALYSIS_PLAN.md](ANALYSIS_PLAN.md).
 
+## Results so far
+
+All results are preliminary. The analysis window is still the full timelapse,
+and module 1 proposes cutting it (see below).
+
+### Module 1: the control wells drift without any drug
+
+Measured in the DMSO wells, in standard-deviation units, over 288 timepoints:
+
+| Channel | Control drift | Starts at | R2 |
+| --- | --- | --- | --- |
+| CL488 | rose 1.64 SD | tp 70 | 0.96 |
+| CL640 | fell 1.27 SD | tp 88 | 0.84 |
+| NucleoLive | fell 0.58 SD | tp 169 | 0.92 |
+| SYTOX Green | rose 0.60 SD | tp 174 | 0.73 |
+
+By the last timepoint an untreated well reaches the same SYTOX level as a
+nigericin + LPS well, so the live/dead label stops separating late in the run.
+The control cell count rises 75% over the same period, so crowding is a third
+confound alongside photobleaching and phototoxicity.
+
+### Module 2: HCI detects the response earlier than SYTOX
+
+mAP (mean average precision) measures how reproducibly a treatment's profile
+matches its own replicate wells. Paired one-sided Wilcoxon of
+mAP(HCI) - mAP(SYTOX), treated conditions only:
+
+| Window | Mean advantage | p per pair | p per treatment (n=12) |
+| --- | --- | --- | --- |
+| early, tp < 100 | +0.086 | 3.6e-05 | 0.032 |
+| late, tp >= 100 | +0.006 | 0.42 | - |
+
+HCI reaches mAP 0.5 at timepoint 25; SYTOX at timepoint 57. The advantage
+fades once cells are visibly dead, which is what the hypothesis predicts.
+
+### Module 4: HCI predicts the death mode, SYTOX does not
+
+A model trained only on DMSO, nigericin + LPS and staurosporine, then asked
+about compounds it never saw. HCI alone beats HCI + SYTOX, so SYTOX adds
+nothing to a death-mode call.
+
+HCI and SYTOX disagree about UM5856, and the HCI story is the coherent one:
+HCI calls UM5856 pyroptotic and calls the MCC950 arm rescued to control,
+which is what an NLRP3 inhibitor should do. SYTOX calls it apoptotic.
+
+Flagellin reads as control at both doses, so it appears not to have killed
+these cells.
+
 ## Data
 
 ### Get the data

@@ -68,18 +68,34 @@ def main() -> int:
     accuracy_axis.barh(names, values, color=colours)
     chance = list(results.values())[0]["chance"]
     accuracy_axis.axvline(
-        chance, color="black", linestyle="--", linewidth=1, label=f"chance ({chance:.2f})"
+        chance, color="black", linestyle="--", linewidth=1,
+        label=f"chance ({chance:.2f})",
     )
+
+    # The shuffled-label null is the bar each result must clear. Chance alone
+    # is not enough: a small, grouped dataset can beat chance by luck.
+    nulls = [entry.get("null_well_mean") for _, entry in ordered]
+    if any(value is not None for value in nulls):
+        accuracy_axis.barh(
+            names,
+            [value or 0.0 for value in nulls],
+            color="black",
+            alpha=0.35,
+            height=0.35,
+            label="shuffled labels (null)",
+        )
     for index, (value, (name, entry)) in enumerate(zip(values, ordered)):
+        p_value = entry.get("null_p_value")
+        suffix = f", p={p_value:.3g}" if p_value is not None else ""
         accuracy_axis.text(
             value + 0.01,
             index,
-            f"{value:.3f}  ({entry['n_features']} feat)",
+            f"{value:.3f} ({entry['n_features']} feat{suffix})",
             va="center",
             fontsize=8,
         )
-    accuracy_axis.set_xlim(0, 1.15)
-    accuracy_axis.set_xlabel("balanced accuracy (leave-one-well-out)")
+    accuracy_axis.set_xlim(0, 1.25)
+    accuracy_axis.set_xlabel("balanced accuracy per well (leave-one-well-out)")
     accuracy_axis.set_title("Death-mode prediction accuracy")
     accuracy_axis.legend(frameon=False, fontsize=8, loc="lower right")
 

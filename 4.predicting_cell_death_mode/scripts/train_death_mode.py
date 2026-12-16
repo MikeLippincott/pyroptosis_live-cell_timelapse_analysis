@@ -92,11 +92,22 @@ def cross_validate_by_well(
     label_column: str,
     group_column: str,
     seed: int,
-) -> tuple[float, pd.DataFrame, list[str]]:
+    shuffle_labels: bool = False,
+) -> dict:
     """Score the model with leave-one-well-out cross validation.
 
     Leaving out a whole well at a time is the strictest split available here:
     the model never sees any timepoint of the well it is scored on.
+
+    Two accuracies are returned, and they answer different questions:
+
+    row accuracy   over every well x timepoint row. It looks precise, but
+                   the rows of one well are not independent, so it overstates
+                   how much evidence there is.
+    well accuracy  each well gets ONE vote, the class predicted for most of
+                   its timepoints. The well is the real unit of replication,
+                   so this is the honest number. With 16 wells it moves in
+                   steps of about 0.06.
 
     Args:
         frame: Labelled rows.
@@ -104,14 +115,32 @@ def cross_validate_by_well(
         label_column: Column holding the death mode.
         group_column: Column holding the well.
         seed: Random seed.
+        shuffle_labels: Shuffle labels BY WELL before fitting, to build a
+            null. Shuffling by row would leak, because the other rows of a
+            well would still carry the true label.
 
     Returns:
-        The balanced accuracy, the confusion matrix as a dataframe, and the
-        class order of that matrix.
+        A dict with row_accuracy, well_accuracy, the confusion matrix and
+        the class order.
     """
-    X = frame[features].to_numpy(dtype=float)
-    y = frame[label_column].to_numpy()
-    groups = frame[group_column].to_numpy()
+    working = frame
+    if shuffle_labels:
+        # Permute the label attached to each well, keeping every row of a
+        # well together. This destroys the link between features and label
+        # while preserving the group structure.
+        well_labels = (
+            frame.drop_duplicates(group_column)
+            .set_index(group_column)[label_column]
+        )
+        rng = np.random.default_rng(seed)
+        shuffled = rng.permutation(well_labels.to_numpy())
+        mapping = dict(zip(well_labels.index, shuffled))
+        working = frame.copy()
+        working[label_column] = working[group_column].map(mapping)
+
+    X = working[features].to_numpy(dtype=float)
+    y = working[label_column].to_numpy()
+    groups = working[group_column].to_numpy()
 
     predictions = np.empty_like(y)
     for train_index, test_index in LeaveOneGroupOut().split(X, y, groups):
@@ -121,8 +150,25 @@ def cross_validate_by_well(
 
     classes = sorted(set(y))
     matrix = confusion_matrix(y, predictions, labels=classes)
-    matrix_frame = pd.DataFrame(matrix, index=classes, columns=classes)
-    return float(balanced_accuracy_score(y, predictions)), matrix_frame, classes
+
+    # One vote per well: the class predicted at most of its timepoints.
+    per_well = pd.DataFrame(
+        {"well": groups, "true": y, "predicted": predictions}
+    )
+    votes = per_well.groupby("well").agg(
+        true=("true", "first"),
+        predicted=("predicted", lambda values: values.value_counts().idxmax()),
+    )
+
+    return {
+        "row_accuracy": float(balanced_accuracy_score(y, predictions)),
+        "well_accuracy": float(
+            balanced_accuracy_score(votes["true"], votes["predicted"])
+        ),
+        "confusion_matrix": pd.DataFrame(matrix, index=classes, columns=classes),
+        "classes": classes,
+        "well_votes": votes,
+    }
 
 
 def predict_held_out(
@@ -181,6 +227,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Use every Nth timepoint, to keep the row count manageable.",
     )
     parser.add_argument("--seed", type=int, default=0, help="Random seed.")
+    parser.add_argument(
+        "--null-repeats",
+        type=int,
+        default=20,
+        help=(
+            "How many shuffled-label runs build the null. Each one is a full "
+            "leave-one-well-out pass, so this dominates the runtime."
+        ),
+    )
     parser.add_argument(
         "--match-feature-count",
         action="store_true",
@@ -265,18 +320,54 @@ def main(argv: list[str] | None = None) -> int:
         if not feature_list:
             continue
         print(f"\n=== {name} ({len(feature_list)} features) ===")
-        accuracy, matrix, classes = cross_validate_by_well(
+        scored = cross_validate_by_well(
             labelled,
             feature_list,
             "Metadata_death_mode",
             "Metadata_Well",
             args.seed,
         )
-        chance = 1.0 / len(classes)
-        print(f"Balanced accuracy (leave-one-well-out): {accuracy:.3f}")
-        print(f"  chance is {chance:.3f} with {len(classes)} classes")
-        print("Confusion matrix (rows true, columns predicted):")
-        print(matrix.to_string())
+        chance = 1.0 / len(scored["classes"])
+        print(
+            f"Balanced accuracy: {scored['well_accuracy']:.3f} per well "
+            f"(the honest unit), {scored['row_accuracy']:.3f} per row"
+        )
+        print(f"  chance is {chance:.3f} with {len(scored['classes'])} classes")
+        print("Confusion matrix, rows (rows true, columns predicted):")
+        print(scored["confusion_matrix"].to_string())
+
+        # Shuffled-label null: the same pipeline on labels that carry no
+        # information. Without it, an accuracy has nothing to be compared to.
+        null_row: list[float] = []
+        null_well: list[float] = []
+        for repeat in range(args.null_repeats):
+            null_scored = cross_validate_by_well(
+                labelled,
+                feature_list,
+                "Metadata_death_mode",
+                "Metadata_Well",
+                seed=args.seed + repeat,
+                shuffle_labels=True,
+            )
+            null_row.append(null_scored["row_accuracy"])
+            null_well.append(null_scored["well_accuracy"])
+
+        null_well_mean = float(np.mean(null_well)) if null_well else float("nan")
+        null_well_max = float(np.max(null_well)) if null_well else float("nan")
+        # An empirical p value: how often the null matched or beat the real
+        # score. The +1 terms keep it from ever being exactly zero, which
+        # would claim more certainty than a few hundred permutations give.
+        p_value = (
+            (sum(value >= scored["well_accuracy"] for value in null_well) + 1)
+            / (len(null_well) + 1)
+            if null_well
+            else float("nan")
+        )
+        print(
+            f"Shuffled labels ({args.null_repeats} runs): "
+            f"well accuracy {null_well_mean:.3f} mean, {null_well_max:.3f} max; "
+            f"empirical p = {p_value:.3g}"
+        )
 
         held_out_predictions = predict_held_out(
             labelled, held_out, feature_list, "Metadata_death_mode", args.seed
@@ -286,9 +377,13 @@ def main(argv: list[str] | None = None) -> int:
 
         summary[name] = {
             "n_features": len(feature_list),
-            "balanced_accuracy": accuracy,
+            "balanced_accuracy": scored["well_accuracy"],
+            "row_accuracy": scored["row_accuracy"],
             "chance": chance,
-            "confusion_matrix": matrix.to_dict(),
+            "null_well_mean": null_well_mean,
+            "null_well_max": null_well_max,
+            "null_p_value": p_value,
+            "confusion_matrix": scored["confusion_matrix"].to_dict(),
             "held_out_predictions": held_out_predictions.round(4).to_dict(),
         }
 
@@ -299,13 +394,16 @@ def main(argv: list[str] | None = None) -> int:
         json.dump(summary, handle, indent=2)
     print(f"\nWrote {out_path.relative_to(repo_root())}")
 
-    print("\nBalanced accuracy by feature set")
+    print("\nBalanced accuracy by feature set (per well)")
+    print(f"  {'feature set':<24}{'real':>7}{'null':>8}{'p':>9}{'n_feat':>8}")
     for name, values in sorted(
         summary.items(), key=lambda item: -item[1]["balanced_accuracy"]
     ):
         print(
-            f"  {name:<24}{values['balanced_accuracy']:.3f} "
-            f"({values['n_features']} features)"
+            f"  {name:<24}{values['balanced_accuracy']:>7.3f}"
+            f"{values['null_well_mean']:>8.3f}"
+            f"{values['null_p_value']:>9.3g}"
+            f"{values['n_features']:>8}"
         )
     return 0
 

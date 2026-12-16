@@ -516,3 +516,117 @@ def test_map_over_time_scores_each_timepoint():
     )
     assert sorted(out["Metadata_Time"].unique()) == [1, 2, 3]
     assert "mean_average_precision" in out.columns
+
+
+# -- module 4: cross validation and the shuffled-label null ---------------
+
+
+def _death_mode_module():
+    """Import the module 4 training script."""
+    import sys
+    from importlib import import_module
+    from pathlib import Path
+
+    sys.path.insert(
+        0,
+        str(
+            Path(__file__).resolve().parents[1]
+            / "4.predicting_cell_death_mode"
+            / "scripts"
+        ),
+    )
+    return import_module("train_death_mode")
+
+
+def _death_mode_frame(n_timepoints: int = 6) -> pd.DataFrame:
+    """Two classes, three wells each, separable features."""
+    import numpy as np
+
+    rng = np.random.default_rng(0)
+    rows = []
+    for label, centre, wells in (
+        ("apoptosis", 0.0, ["I2", "J2", "K2"]),
+        ("pyroptosis", 8.0, ["G3", "H3", "I3"]),
+    ):
+        for well in wells:
+            for timepoint in range(n_timepoints):
+                rows.append(
+                    {
+                        "Metadata_Well": well,
+                        "Metadata_Time": timepoint,
+                        "Metadata_death_mode": label,
+                        "f1": centre + rng.normal(0, 0.3),
+                        "f2": centre + rng.normal(0, 0.3),
+                    }
+                )
+    return pd.DataFrame(rows)
+
+
+def test_cross_validate_separates_well_and_row_accuracy():
+    module = _death_mode_module()
+    scored = module.cross_validate_by_well(
+        _death_mode_frame(), ["f1", "f2"], "Metadata_death_mode",
+        "Metadata_Well", seed=0,
+    )
+    assert set(scored) >= {"row_accuracy", "well_accuracy", "confusion_matrix"}
+    # The classes are far apart, so both accuracies should be perfect.
+    assert scored["well_accuracy"] == pytest.approx(1.0)
+    assert scored["row_accuracy"] == pytest.approx(1.0)
+
+
+def test_well_vote_gives_each_well_exactly_one_vote():
+    module = _death_mode_module()
+    frame = _death_mode_frame(n_timepoints=10)
+    scored = module.cross_validate_by_well(
+        frame, ["f1", "f2"], "Metadata_death_mode", "Metadata_Well", seed=0
+    )
+    # Six wells in, six votes out, regardless of how many timepoints each has.
+    assert len(scored["well_votes"]) == frame["Metadata_Well"].nunique() == 6
+
+
+def test_shuffling_labels_keeps_each_well_on_one_label():
+    """The shuffle must move a label per WELL, never per row.
+
+    Shuffling per row would leave the other rows of a well carrying the true
+    label, so the model could recover it and the null would be too high.
+    """
+    module = _death_mode_module()
+    n_timepoints = 6
+    frame = _death_mode_frame(n_timepoints=n_timepoints)
+
+    scored = module.cross_validate_by_well(
+        frame, ["f1", "f2"], "Metadata_death_mode", "Metadata_Well",
+        seed=1, shuffle_labels=True,
+    )
+
+    # Every well casts exactly one vote, so a per-well shuffle leaves the
+    # number of wells per class unchanged: 3 and 3 here.
+    votes = scored["well_votes"]
+    assert sorted(votes["true"].value_counts().tolist()) == [3, 3]
+
+    # The confusion matrix counts ROWS. If labels had been shuffled per row,
+    # a class total would not be a whole number of wells. Each class total
+    # must stay a multiple of the timepoints per well.
+    matrix = scored["confusion_matrix"]
+    for class_total in matrix.sum(axis=1):
+        assert class_total % n_timepoints == 0
+
+
+def test_shuffled_labels_destroy_the_signal_on_average():
+    module = _death_mode_module()
+    frame = _death_mode_frame()
+
+    real = module.cross_validate_by_well(
+        frame, ["f1", "f2"], "Metadata_death_mode", "Metadata_Well", seed=0
+    )["well_accuracy"]
+    nulls = [
+        module.cross_validate_by_well(
+            frame, ["f1", "f2"], "Metadata_death_mode", "Metadata_Well",
+            seed=seed, shuffle_labels=True,
+        )["well_accuracy"]
+        for seed in range(8)
+    ]
+    import numpy as np
+
+    # The real score beats the average shuffled one on separable data.
+    assert real > float(np.mean(nulls))
