@@ -35,31 +35,33 @@ We hypothesize the HCI stains pick up biological signal **before** SYTOX uptake,
 
 ---
 
-## Module 2 — `2.EDA`
+## Module 2 — `2.EDA` ✅
 
 notebook analyses:
 
-0.PCA
+0.PCA ✅
     - calculate the scree too out to the top 50-100 PCs and save all PC dimensions 
-1.UMAP
+1.UMAP ✅
     - calculate the UMAP embedding and save the coordinates
-2.mAP
+2.mAP ✅
     - calculate the mean average precision and save the result
-3.plot_PCA_UMAP_mAP
+3.plot_PCA_UMAP_mAP ✅ (`3.prepare_EDA_plot_data` + `5.plot_EDA`)
     - plot the PCA and UMAP embeddings, colored by treatment, and the mAP results
-4.well_and_positional_effects
+4.well_and_positional_effects ✅
     - Use the PCs to test for well and positional effects, and plot the results.
 
 
 ---
 
-## Module 3 — `3.compare_sytox_to_CL`
+## Module 3 — `3.compare_sytox_to_CL` ✅
 
-use specific features to compare the feature value against time for SYTOX and HCI channels.
+use specific features to compare the feature value against time for SYTOX and HCI channels. ✅ `0.feature_over_time` (the three Nuclei intensity measures present in all four stains; baseline-subtracted $\Delta x_{w,t}$) and `1.plot_feature_over_time` (R).
 
 ---
 
-## Module 4 — `4.predicting_cell_death_mode`
+## Module 4 — `4.predicting_cell_death_mode` (partly done)
+
+Status of the "How to do it" list below: ✅ elastic net; ✅ coefficients saved (`results/coefficients.parquet`); ✅ CV split by well; ✅ per-timepoint accuracy; ✅ shuffled-label baseline (`permutation_null.csv`); ✅ shape-only baseline and ✅ time as a variable (`6.baseline_shape_and_time`); ✅ baseline-adjusted features (same notebook). Not done: saving the fitted model with joblib, a decision on thapsigargin / MCC950 wells, the secondary-condition evaluation, tests, and a hierarchical dynestyx ODE on raw features.
 
 **Goal:** predict the death mode (pyroptosis, apoptosis, or control) from HCI features, from SYTOX features, and from both. Compare the three.
 
@@ -328,7 +330,7 @@ Implement both absolute and baseline-adjusted HCI profiles.
 
 For feature \(j\), well \(w\), and timepoint \(t\):
 
-`delta_X[w,j,t] = X[w,j,t] - X[w,j,0]`
+`$$\Delta X_{w,j,t} = X_{w,j,t} - \frac{1}{3}\sum_{s=1}^{3} X_{w,j,s}$$ (the implemented baseline: first three timepoints)`
 
 Verify that baseline measurements precede the biological response being evaluated.
 
@@ -491,11 +493,11 @@ Save held-out predictions and class probabilities.
 
 Primary comparison:
 
-`delta_BA = BA_HCI - BA_SYTOX`
+$$\Delta BA = BA_{HCI} - BA_{SYTOX}$$
 
 Incremental HCI information:
 
-`delta_BA_incremental = BA_HCI_SYTOX - BA_SYTOX`
+$$\Delta BA_{incr} = BA_{HCI+SYTOX} - BA_{SYTOX}$$
 
 Do not interpret HCI outperforming SYTOX as automatically demonstrating incremental information. Use the combined-versus-SYTOX comparison for that claim.
 
