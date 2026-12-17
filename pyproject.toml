@@ -28,4 +28,9 @@ packages = ["utils"]
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",
+    # ruff is how the test suite checks for undefined names (F821). A call
+    # reading a variable its function never receives parsed cleanly, passed
+    # every test, and surfaced as a NameError forty minutes into a pipeline
+    # run. ruff finds that in under a second.
+    "ruff>=0.5",
 ]

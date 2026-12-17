@@ -180,7 +180,7 @@ def main(argv: list[str] | None = None) -> int:
 
     map_path = repo_root() / "2.EDA" / "results" / "map_over_time.parquet"
     if map_path.is_file():
-        report_map_agreement(map_path, config)
+        report_map_agreement(map_path, config, repo_root() / args.onsets)
     out = write_results(
         pd.DataFrame(summary),
         resolve_output(args.output, Path(__file__).resolve().parents[1] / "results" / "reconciliation.parquet"),
@@ -256,7 +256,7 @@ def report_onset_spread(per_treatment: pd.Series, onsets_path: Path) -> None:
     )
 
 
-def report_map_agreement(map_path: Path, config) -> None:
+def report_map_agreement(map_path: Path, config, onsets_path: Path) -> None:
     """Does module 2's mAP also separate the quiet conditions?
 
     If mAP tracked biological activity, the quiet conditions should score
@@ -268,6 +268,8 @@ def report_map_agreement(map_path: Path, config) -> None:
     Args:
         map_path: Module 2's results.
         config: The loaded config, for the window check.
+        onsets_path: The onsets file, passed down to the spread report so
+            that --onsets reaches every read in one run.
     """
     from scipy import stats
 
@@ -306,7 +308,7 @@ def report_map_agreement(map_path: Path, config) -> None:
             f"  The highest-scoring quiet condition reaches "
             f"{quiet.max():.3f}, above them."
         )
-        report_onset_spread(per_treatment, repo_root() / args.onsets)
+        report_onset_spread(per_treatment, onsets_path)
         if any("Nigericin" in name for name in intruders.index):
             print(
                 "  Those include the nigericin + LPS arms, the canonical "

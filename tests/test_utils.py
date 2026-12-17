@@ -1303,7 +1303,7 @@ def test_audit_flags_a_thinly_estimated_grouping_floor(tmp_path):
     window = AnalysisWindow(1, 288, "test", "test")
     wanted = (window.start_timepoint, window.end_timepoint)
 
-    def written(shuffles: int) -> Path:
+    def written(shuffles: int):
         path = tmp_path / f"shuffles_{shuffles}.parquet"
         write_results(
             pd.DataFrame({"gain_above_floor": [0.26]}),
@@ -2539,4 +2539,43 @@ def test_utils_carries_no_function_nothing_calls():
     assert not unused, (
         "these public helpers in utils are never called, so they read as "
         "interface while nothing exercises them:\n  " + "\n  ".join(unused)
+    )
+
+
+def test_no_script_uses_a_name_it_never_defines():
+    """An undefined name is a crash that static checking finds in a second.
+
+    Threading --onsets through reconcile_with_module4 left a call reading
+    `args` inside a function that never receives it. Every script parsed,
+    every test passed, and the failure surfaced forty minutes into a full
+    pipeline run as a NameError.
+
+    The static test written for that very bug could not catch it: it looks
+    for hardcoded paths, which is a different question from whether the
+    code runs. This asks the question directly, with ruff's F821.
+
+    Skipped when ruff is absent rather than failing, since it is a
+    developer tool and not a dependency of the analysis.
+    """
+    import shutil
+    import subprocess
+
+    import pytest
+
+    from utils.config import repo_root
+
+    ruff = shutil.which("ruff")
+    if ruff is None:
+        pytest.skip("ruff is not installed; install it to get this check")
+
+    finished = subprocess.run(
+        [ruff, "check", "--select", "F821", "--no-cache", "."],
+        cwd=repo_root(),
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert finished.returncode == 0, (
+        "a name is used that nothing defines, which is a crash waiting for "
+        f"the line to run:\n{finished.stdout}"
     )
