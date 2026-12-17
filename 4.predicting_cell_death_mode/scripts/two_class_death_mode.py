@@ -44,7 +44,7 @@ ROOT = Path("/home/lippincm/4TB_A/pyroptosis_live-cell_timelapse_analysis")
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT/"4.predicting_cell_death_mode"/"scripts"))
 from sklearn.model_selection import LeaveOneGroupOut
 from sklearn.metrics import balanced_accuracy_score
-from train_death_mode import build_model
+from utils.models import build_model
 from test_plate_position import shuffle_labels_by_block
 from utils.config import load_config, narrowed_timepoints
 from utils.results import describe_path, resolve_output, write_results

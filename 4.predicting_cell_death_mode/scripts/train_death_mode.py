@@ -42,6 +42,7 @@ from sklearn.preprocessing import StandardScaler
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from utils.config import load_config, repo_root  # noqa: E402
+from utils.models import build_model  # noqa: E402
 from utils.data_loading import (  # noqa: E402
     TREATMENT_COLUMNS,
     aggregate_fovs,
@@ -55,35 +56,6 @@ from utils.labels import add_treatment_columns  # noqa: E402
 from utils.splits import WellSplit, add_split_column  # noqa: E402
 
 FEATURE_SETS = ("hci", "single_marker", "hci_and_single_marker", "shape")
-
-
-def build_model(seed: int) -> object:
-    """Return the classifier.
-
-    Logistic regression is chosen over a stronger model on purpose: which
-    features carry the death-mode signal is a scientific question, and a
-    linear model names them. With roughly 1,300 features and 11 training
-    wells, strong regularization is essential.
-
-    Args:
-        seed: Random seed.
-
-    Returns:
-        A scikit-learn pipeline that scales then classifies.
-    """
-    return make_pipeline(
-        StandardScaler(),
-        LogisticRegression(
-            # alpha is the regularization strength in scikit-learn 1.7 and
-            # later, replacing the inverse C. 100 is strong, which is needed
-            # when roughly 1,300 features are fitted on 16 wells.
-            alpha=100.0,
-            l1_ratio=0.0,  # ridge: keep every feature, shrink them all
-            max_iter=2000,
-            class_weight="balanced",
-            random_state=seed,
-        ),
-    )
 
 
 def cross_validate_by_well(

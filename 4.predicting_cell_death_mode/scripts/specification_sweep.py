@@ -60,7 +60,7 @@ sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT/"4.predicting_cell_de
 from sklearn.model_selection import LeaveOneGroupOut
 from sklearn.metrics import balanced_accuracy_score
 from scipy import stats
-from train_death_mode import build_model
+from utils.models import build_model
 from test_plate_position import shuffle_labels_by_block
 from utils.config import load_config, narrowed_timepoints
 from utils.data_loading import (TREATMENT_COLUMNS, aggregate_fovs, drop_degenerate_features,

@@ -32,7 +32,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from test_plate_position import shuffle_labels_by_block  # noqa: E402
-from train_death_mode import FEATURE_SETS, build_model  # noqa: E402
+from utils.models import build_model
+from train_death_mode import FEATURE_SETS  # noqa: E402
 
 from utils.config import AnalysisWindow, load_config, repo_root  # noqa: E402
 from utils.results import write_results  # noqa: E402

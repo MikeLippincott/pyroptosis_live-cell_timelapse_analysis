@@ -26,7 +26,7 @@ sys.path.insert(0, str(ROOT / "4.predicting_cell_death_mode" / "scripts"))
 # arguments leaked through. The audit caught it; the fix is not to import
 # a script that does work on import.
 from test_plate_position import shuffle_labels_by_block  # noqa: E402
-from train_death_mode import build_model  # noqa: E402
+from utils.models import build_model
 from utils.config import load_config, narrowed_timepoints  # noqa: E402
 from utils.data_loading import (  # noqa: E402
     TREATMENT_COLUMNS,

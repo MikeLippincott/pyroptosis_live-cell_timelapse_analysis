@@ -39,7 +39,7 @@ from sklearn.model_selection import LeaveOneGroupOut
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from train_death_mode import build_model  # noqa: E402
+from utils.models import build_model
 
 from utils.config import load_config  # noqa: E402
 from utils.data_loading import (  # noqa: E402

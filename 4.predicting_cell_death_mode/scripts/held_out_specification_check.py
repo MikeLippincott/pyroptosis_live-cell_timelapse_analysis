@@ -41,7 +41,8 @@ from pathlib import Path
 import numpy as np, pandas as pd
 ROOT = Path("/home/lippincm/4TB_A/pyroptosis_live-cell_timelapse_analysis")
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT/"4.predicting_cell_death_mode"/"scripts"))
-from train_death_mode import build_model, held_out_stability, predict_held_out
+from utils.models import build_model
+from train_death_mode import held_out_stability, predict_held_out
 from utils.config import load_config, narrowed_timepoints
 from utils.data_loading import (TREATMENT_COLUMNS, aggregate_fovs, drop_degenerate_features,
     feature_columns, feature_sets, list_columns, load_profiles)
