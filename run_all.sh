@@ -120,7 +120,8 @@ echo "=============================================="
     --time-step "$TIME_STEP" --null-repeats "$NULL_REPEATS"
 "$PYTHON" 4.predicting_cell_death_mode/scripts/plot_death_mode.py
 "$PYTHON" -W ignore 4.predicting_cell_death_mode/scripts/death_mode_over_time.py \
-    --time-step "$TIME_STEP" --null-repeats 5 --block-shuffles 6
+    --time-step "$TIME_STEP" --null-repeats 5 \
+    --block-shuffles "$CHECK_SHUFFLES"
 "$PYTHON" 4.predicting_cell_death_mode/scripts/plot_death_mode_over_time.py
 "$PYTHON" -W ignore 4.predicting_cell_death_mode/scripts/test_plate_position.py \
     --time-step "$TIME_STEP" --block-shuffles "$POSITION_SHUFFLES"
@@ -154,7 +155,11 @@ echo "--- cross-checks on the death-mode result ---"
 "$PYTHON" -W ignore 4.predicting_cell_death_mode/scripts/intensity_direction.py
 "$PYTHON" -W ignore 3.compare_sytox_to_CL/scripts/reconcile_with_module4.py
 
-"$PYTHON" check_results.py
+# --strict so the pipeline FAILS when its own output does not pass. Without
+# it this script exited 0 while leaving a stale headline, because the audit
+# only printed. A green run that is not green is worse than a red one.
+# "aside" files, which are deliberate alternative windows, do not count.
+"$PYTHON" check_results.py --strict
 
 echo
 if [ "$QUICK" -eq 1 ]; then

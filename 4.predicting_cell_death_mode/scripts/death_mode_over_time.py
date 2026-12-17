@@ -121,7 +121,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--block-shuffles",
         type=int,
-        default=0,
+        default=15,
         help=(
             "Also score labels moved between treatments with the replicate "
             "blocks kept intact. This is the floor reachable from replicate "

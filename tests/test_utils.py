@@ -1378,3 +1378,38 @@ def test_the_repository_agrees_with_the_instrument():
         "every timing claim in the READMEs; update them together."
     )
     assert config.hours(288) == 48.0
+
+
+def test_run_all_lets_the_audit_decide_whether_it_succeeded():
+    """A green pipeline that is not green is worse than a red one.
+
+    The first end-to-end run of run_all.sh after this session's changes
+    exited 0 while leaving a stale headline: it passed --block-shuffles 6
+    to death_mode_over_time.py, below the threshold the audit enforces, and
+    then called check_results.py without --strict, so the audit printed
+    STALE and the script reported success anyway.
+
+    Both halves of that are checked here, because fixing either alone still
+    leaves a pipeline that can lie about its own result.
+    """
+    from utils.config import repo_root
+
+    script = (repo_root() / "run_all.sh").read_text()
+
+    assert "check_results.py --strict" in script, (
+        "run_all.sh must call the audit with --strict, or it exits 0 while "
+        "its own output is stale"
+    )
+    assert "--block-shuffles 6" not in script, (
+        "run_all.sh hardcoded a shuffle count below the audit's threshold, "
+        "so the pipeline produced a file it then rejected"
+    )
+    # Every shuffle count the pipeline passes should come from a variable,
+    # so raising it is one edit rather than a hunt.
+    import re
+
+    literals = re.findall(r"--block-shuffles (\d+)", script)
+    assert not literals, (
+        "these --block-shuffles values are literals rather than variables, "
+        f"so they drift from the audit's threshold: {literals}"
+    )

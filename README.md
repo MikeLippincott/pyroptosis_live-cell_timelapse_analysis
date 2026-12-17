@@ -535,6 +535,26 @@ which it never falls below is 209. The numbers are right; the verb was not.
 is visible rather than hidden behind a word, and the column is renamed to
 "first reaches 0.8".
 
+### The pipeline was reporting success while leaving a stale headline
+
+The first end-to-end run of `run_all.sh` after all of the above **exited 0
+with a STALE headline**, for two reasons that each hid the other:
+
+- it passed `--block-shuffles 6` to `death_mode_over_time.py`, a literal
+  left behind when the other scripts were given a `CHECK_SHUFFLES`
+  variable, and 6 is below the threshold the audit enforces;
+- it then called `check_results.py` without `--strict`, so the audit
+  printed STALE and the script reported success anyway.
+
+Fixing either alone still leaves a pipeline that can lie about its own
+result, so both are fixed and a test covers both. `run_all.sh` now ends in
+`check_results.py --strict`, and passes no literal shuffle count.
+
+**A green run that is not green is worse than a red one**, and nothing but
+running the whole thing end to end would have shown it: every individual
+script was correct, and the audit was correct, and the wiring between them
+was not.
+
 ### The audit now catches a thinly estimated floor
 
 A coarse time step at least shows up as a jagged curve. **A thin floor shows
