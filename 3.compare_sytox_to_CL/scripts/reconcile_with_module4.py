@@ -34,7 +34,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from utils.config import load_config, repo_root  # noqa: E402
-from utils.results import read_results  # noqa: E402
+from utils.results import read_results, write_results  # noqa: E402
 
 # The conditions module 4 calls control: DMSO, both flagellin doses, and
 # both MCC950 rescue arms. Module 4 reaches these independently, by
@@ -116,6 +116,24 @@ def main(argv: list[str] | None = None) -> int:
         f"\n  HCI false positives: {rates['HCI']}; "
         f"SYTOX: {rates['SYTOX']}."
     )
+    summary = [
+        {
+            "readout": label,
+            "wells_fired": int(onsets[column].notna().sum()),
+            "false_positives": rates[label],
+            "earliest_timepoint": (
+                float(onsets[column].min())
+                if onsets[column].notna().any()
+                else float("nan")
+            ),
+            "median_timepoint": (
+                float(onsets[column].median())
+                if onsets[column].notna().any()
+                else float("nan")
+            ),
+        }
+        for column, label in (("onset_hci", "HCI"), ("onset_sytox", "SYTOX"))
+    ]
     only_sytox = onsets.loc[
         onsets["onset_hci"].isna() & onsets["onset_sytox"].notna()
     ]
@@ -154,6 +172,13 @@ def main(argv: list[str] | None = None) -> int:
     map_path = repo_root() / "2.EDA" / "results" / "map_over_time.parquet"
     if map_path.is_file():
         report_map_agreement(map_path, config)
+    out = write_results(
+        pd.DataFrame(summary),
+        Path(__file__).resolve().parents[1] / "results" / "reconciliation.parquet",
+        config.window,
+        {"quiet_conditions": len(QUIET_CONDITIONS), "profile": "normalized"},
+    )
+    print(f"\n  Wrote {out.relative_to(Path.cwd())}")
     return 0
 
 
