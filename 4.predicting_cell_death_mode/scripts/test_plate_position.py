@@ -146,7 +146,14 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--profile", default="normalized", choices=["normalized", "feature_selected"]
     )
-    parser.add_argument("--time-step", type=int, default=24)
+    parser.add_argument(
+        "--time-step",
+        type=int,
+        default=8,
+        help="Keep every nth timepoint. The default used to be 24, which "
+             "check_results.py flags as a smoke run, so the script's own "
+             "default produced a file the audit always rejected.",
+    )
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument(
         "--block-shuffles",

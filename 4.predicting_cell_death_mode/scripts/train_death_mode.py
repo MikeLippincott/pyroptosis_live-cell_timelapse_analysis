@@ -510,6 +510,27 @@ def main(argv: list[str] | None = None) -> int:
             if null_well
             else float("nan")
         )
+        # The p-value is a permutation p, so it can only take the values
+        # 1/(n+1), 2/(n+1), ... At the default of 20 repeats that means
+        # 0.048, 0.095, 0.143 and nothing between: the test is effectively
+        # binary, and one unlucky null run moves it from significant to
+        # plainly not. Say so where the number is read.
+        floor_p = 1 / (args.null_repeats + 1)
+        if floor_p > 0.05:
+            print(
+                f"  NOTE: with {args.null_repeats} shuffled runs the smallest "
+                f"reachable p-value is {floor_p:.3f}, so no result below 0.05 "
+                "is possible here however strong the effect."
+            )
+        elif floor_p > 0.02:
+            print(
+                f"  NOTE: with {args.null_repeats} shuffled runs this p-value "
+                f"can only be {floor_p:.3f}, {2 * floor_p:.3f}, "
+                f"{3 * floor_p:.3f} and so on. The only significant value "
+                "reachable is the smallest one, so a single null run matching "
+                "the real score moves it to clearly non-significant. Raise "
+                "--null-repeats for gradation."
+            )
         print(
             f"Shuffled labels ({args.null_repeats} runs): "
             f"well accuracy {null_well_mean:.3f} mean, {null_well_max:.3f} max; "

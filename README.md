@@ -557,6 +557,28 @@ them, the same table reads:
 the gap narrowed from 0.062 to 0.025. The script now writes a stamped
 `plate_position.parquet`, so the audit can see it.
 
+#### Every permutation p in this repository, and its floor
+
+Sweeping for the same problem elsewhere found three p-values of this form,
+each bounded by its own resampling count:
+
+| Check | Resamples | Smallest reachable p |
+| --- | --- | --- |
+| `test_plate_position.py` block shuffle | 20 | 0.048 |
+| `train_death_mode.py` shuffled-label null | 20 | 0.048 |
+| the per-timepoint Wilcoxon tests | 13 pairs | 0.00012 |
+
+The first two sit right at the boundary. At 20 resamples a permutation p
+can only be 0.048, 0.095, 0.143 and so on, so **the only significant value
+reachable is the smallest one**, and a single null run matching the real
+score moves the result from significant to plainly not. That is a fragile
+test rather than a broken one, and both scripts now print a NOTE saying so
+where the number is read.
+
+The Wilcoxon tests are bounded by the number of paired timepoints rather
+than by resampling, and 13 pairs is ample; the guard in `check_results.py`
+covers the case where a coarse run leaves too few.
+
 #### A second p-value floor, found here
 
 This check's p-value is a permutation p, so its smallest possible value is
