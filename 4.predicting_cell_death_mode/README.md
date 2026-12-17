@@ -144,8 +144,8 @@ wells, or scoring the test wells per timepoint rather than pooled.
 
 ## Per-class recall shows the confound directly
 
-Run `python scripts/per_class_recall.py`. Mean recall to timepoint 40:
-apoptosis 0.917, pyroptosis 0.833, control 0.375. The two blocked classes
+Run `python scripts/per_class_recall.py`. Mean recall to timepoint 40 at a
+time step of 8: apoptosis 0.800, pyroptosis 0.767, control 0.200. The two blocked classes
 are classified almost perfectly at timepoint 1, before any drug could act,
 while the scattered control class fails. Position, not biology. See the
 root README.
@@ -180,14 +180,17 @@ set's own floor, under all four class sets:
 
 | Class set | HCI | SYTOX | difference | p |
 | --- | --- | --- | --- | --- |
-| all three | +0.105 | -0.050 | +0.155 | <0.001 |
-| pyroptosis / apoptosis | +0.137 | +0.047 | +0.090 | 0.011 |
-| pyroptosis / control | +0.221 | -0.065 | +0.285 | 0.002 |
-| apoptosis / control | +0.012 | -0.014 | +0.026 | 0.222 |
+| all three | +0.085 | -0.007 | +0.092 | **<0.001** |
+| pyroptosis / apoptosis | +0.126 | +0.069 | +0.058 | 0.073 |
+| pyroptosis / control | +0.192 | -0.064 | +0.257 | **0.003** |
+| apoptosis / control | -0.007 | -0.041 | +0.034 | 0.222 |
 
-The advantage survives three of four class sets. The fourth is the
-finding: HCI does not separate apoptosis from control early. Its raw
-accuracy there is 0.830 against a floor of 0.818.
+Floors over 15 block shuffles. Two class sets carry the advantage
+significantly; pyroptosis against apoptosis is suggestive at p = 0.073.
+
+The fourth is still the finding, and it sharpened: HCI does not separate
+apoptosis from control early. Its gain there is **-0.007, slightly below
+its own floor**, with raw accuracy 0.830 against a floor of 0.837.
 
 ## CL640 carries it
 

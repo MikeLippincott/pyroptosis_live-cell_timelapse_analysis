@@ -38,15 +38,25 @@ grouping floor under all four class sets, early only:
 
 | Class set | HCI gain | SYTOX gain | difference | p |
 | --- | --- | --- | --- | --- |
-| all three | +0.105 | -0.050 | +0.155 | <0.001 |
-| pyroptosis / apoptosis | +0.137 | +0.047 | +0.090 | 0.011 |
-| **pyroptosis / control** | **+0.221** | -0.065 | **+0.285** | 0.002 |
-| **apoptosis / control** | **+0.012** | -0.014 | +0.026 | 0.222 |
+| all three | +0.085 | -0.007 | +0.092 | **<0.001** |
+| pyroptosis / apoptosis | +0.126 | +0.069 | +0.058 | 0.073 |
+| **pyroptosis / control** | **+0.192** | -0.064 | **+0.257** | **0.003** |
+| **apoptosis / control** | **-0.007** | -0.041 | +0.034 | 0.222 |
 
-HCI separates pyroptosis from control by +0.221 above its floor and
-apoptosis from control by +0.012. Its raw accuracy on apoptosis against
-control is 0.830, which reads as strong until the floor is read: 0.818 of
-it is reachable from replicate grouping alone.
+Floors over 15 block shuffles, 9 timepoints at a time step of 8.
+
+HCI separates pyroptosis from control by +0.192 above its floor. On
+apoptosis against control it is **-0.007: slightly BELOW its floor.** Its
+raw accuracy there is 0.830, which reads as strong until the floor is read,
+at 0.837.
+
+**Two of the four weakened when the floor was properly estimated.**
+Pyroptosis against apoptosis fell to p = 0.073, so it is suggestive rather
+than significant, and the comparison reported in an earlier commit of this
+file as "+0.054, p = 0.013" used 13 timepoints at 5 shuffles against the 9
+at 15 here: it is sensitive to both. Apoptosis against control crossed from
++0.012 to -0.007, which strengthens rather than weakens the conclusion
+drawn from it.
 
 So the early advantage is not a general sensitivity to dying cells.
 **Everything HCI detects early is carried by the pyroptosis signal**, and
@@ -386,9 +396,12 @@ headline balanced accuracy into its three classes. The average hides this:
 
 | Class | Mean recall to tp 40 | Wells |
 | --- | --- | --- |
-| apoptosis | 0.917 | two adjacent blocks |
-| pyroptosis | 0.833 | two adjacent blocks |
-| **control** | **0.375** | **B2, F4, M3, M4, scattered** |
+| apoptosis | 0.800 | two adjacent blocks |
+| pyroptosis | 0.767 | two adjacent blocks |
+| **control** | **0.200** | **B2, F4, M3, M4, scattered** |
+
+Sampled at a time step of 8. The gap widens at finer sampling: at a step of
+24 it reads 0.875 against 0.375, here 0.783 against 0.200.
 
 At timepoint 1, before any drug could have acted, HCI already classifies the
 dying treatments at 83 to 100 percent. There is no biological signal to find
