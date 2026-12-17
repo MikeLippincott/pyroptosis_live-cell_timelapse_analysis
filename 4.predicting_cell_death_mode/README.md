@@ -59,6 +59,30 @@ MCC950 inhibits the NLRP3 inflammasome. HCI calls UM5856 pyroptotic and the
 MCC950 arms rescued to control, which is the coherent story. SYTOX calls the
 same compound apoptotic.
 
+### How much does each call depend on one well?
+
+A bare probability hides whether dropping a single training well would flip
+it. Refitting once per training well left out, 16 fits:
+
+| Compound | HCI call | agree | SYTOX call | agree |
+| --- | --- | --- | --- | --- |
+| UM5856 10 uM | pyroptosis | **100%** | apoptosis | 81% |
+| UM5856 3 uM | pyroptosis | **100%** | apoptosis | **56%** |
+| UM5856 10 + MCC950 | control | 100% | control | 100% |
+| UM5856 3 + MCC950 | control | 100% | control | 100% |
+| Flagellin 1 / 0.1 | control | 100% | control | 100% |
+| Thapsigargin 1 | control | 100% | control | 94% |
+| Thapsigargin 0.1 | control | 88% | pyroptosis | 81% |
+
+HCI gives one unstable call out of eight, at the lowest thapsigargin dose.
+SYTOX gives three, and two of them are the UM5856 arms that carry the
+disagreement. SYTOX's call on UM5856 at 3 uM holds in 56% of refits, which
+is barely a call at all.
+
+So the two readouts do not disagree as equals. The HCI story, that UM5856
+is pyroptotic and MCC950 rescues it, survives every refit. The SYTOX story
+that contradicts it does not survive its own.
+
 Flagellin reads as control at both doses, so it appears not to have killed
 these cells.
 

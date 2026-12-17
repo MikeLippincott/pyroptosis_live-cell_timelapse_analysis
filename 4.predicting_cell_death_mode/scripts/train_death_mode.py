@@ -269,6 +269,69 @@ def predict_held_out(
     return out.groupby("Metadata_treatment")[classes].mean()
 
 
+def held_out_stability(
+    train_frame: pd.DataFrame,
+    held_out_frame: pd.DataFrame,
+    features: list[str],
+    label_column: str,
+    seed: int,
+) -> pd.DataFrame:
+    """How much does a held-out call depend on which wells trained it?
+
+    The call that UM5856 looks pyroptotic is the most interesting claim this
+    module makes, and a single model gives it as a bare number. With 16
+    labelled wells, dropping one could move it a lot. This refits the model
+    once per training well left out and reports the spread.
+
+    A call that survives every refit is worth stating. One that flips when a
+    single well is dropped is an artifact of this plate.
+
+    Args:
+        train_frame: Labelled rows.
+        held_out_frame: Rows whose death mode is unknown.
+        features: Feature columns.
+        label_column: Column holding the death mode.
+        seed: Random seed.
+
+    Returns:
+        Per treatment: the top class, how often it stayed top across the
+        refits, and the lowest and highest probability it took.
+    """
+    wells = sorted(train_frame["Metadata_Well"].unique())
+    per_fit: list[pd.DataFrame] = []
+    for well in wells:
+        kept = train_frame.loc[train_frame["Metadata_Well"] != well]
+        # A fold that loses a whole class cannot be compared with the rest.
+        if kept[label_column].nunique() < train_frame[label_column].nunique():
+            continue
+        per_fit.append(
+            predict_held_out(
+                kept, held_out_frame, features, label_column, seed
+            )
+        )
+
+    if not per_fit:
+        return pd.DataFrame()
+
+    stacked = pd.concat(per_fit, keys=range(len(per_fit)))
+    rows = []
+    for treatment, group in stacked.groupby(level=1):
+        winners = group.idxmax(axis=1)
+        top = winners.value_counts()
+        best = str(top.index[0])
+        rows.append(
+            {
+                "Metadata_treatment": treatment,
+                "call": best,
+                "agreement": float(top.iloc[0] / len(winners)),
+                "p_min": float(group[best].min()),
+                "p_max": float(group[best].max()),
+                "n_fits": int(len(winners)),
+            }
+        )
+    return pd.DataFrame(rows).set_index("Metadata_treatment")
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse the command line arguments."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -459,6 +522,35 @@ def main(argv: list[str] | None = None) -> int:
         print("\nHeld-out treatments, mean predicted probability:")
         print(held_out_predictions.round(3).to_string())
 
+        # A bare probability hides how much it depends on which wells
+        # trained the model. Refit once per training well left out.
+        stability = held_out_stability(
+            labelled, held_out, feature_list, "Metadata_death_mode", args.seed
+        )
+        if not stability.empty:
+            print(
+                "\nHow stable is each call? Refit leaving out one training "
+                "well at a time."
+            )
+            print(
+                f"  {'treatment':<24}{'call':<12}{'agree':>7}"
+                f"{'p range':>16}"
+            )
+            for treatment, row in stability.iterrows():
+                flag = "" if row["agreement"] >= 0.9 else "   UNSTABLE"
+                print(
+                    f"  {treatment:<24}{row['call']:<12}"
+                    f"{row['agreement']:>6.0%}"
+                    f"{row['p_min']:>9.2f}-{row['p_max']:.2f}{flag}"
+                )
+            unstable = stability.loc[stability["agreement"] < 0.9]
+            if not unstable.empty:
+                print(
+                    f"  {len(unstable)} call(s) change when a single "
+                    "training well is dropped, so they describe this plate "
+                    "rather than the compound."
+                )
+
         summary[name] = {
             "n_features": len(feature_list),
             "balanced_accuracy": scored["well_accuracy"],
@@ -469,6 +561,9 @@ def main(argv: list[str] | None = None) -> int:
             "null_p_value": p_value,
             "confusion_matrix": scored["confusion_matrix"].to_dict(),
             "held_out_predictions": held_out_predictions.round(4).to_dict(),
+            "held_out_stability": (
+                stability.round(4).to_dict() if not stability.empty else {}
+            ),
         }
 
     results_dir = repo_root() / "4.predicting_cell_death_mode" / "results"
