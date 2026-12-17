@@ -34,6 +34,15 @@ from utils.results import (  # noqa: E402
 # that looks finished but is not.
 SMOKE_TIME_STEP = 16
 
+# A one-sided Wilcoxon over n paired timepoints cannot return a p-value
+# below 1/2**n, so at 6 timepoints the floor is 0.016 and at 5 it is 0.031.
+# A cross-check run too coarsely therefore reports a non-significant
+# p-value for an effect that is there, which reads as a negative result
+# rather than as too little data. That happened: intensity_across_channels
+# at a time step of 12 gave 6 timepoints and p = 0.078 for an effect that
+# is p = 0.001 at a step of 4.
+MIN_TIMEPOINTS_FOR_P = 8
+
 
 def find_results() -> list[Path]:
     """Return every results parquet in the repository, sorted."""
@@ -71,6 +80,18 @@ def describe(path: Path, wanted: tuple[int, int]) -> tuple[str, list[str]]:
 
     settings = settings_of(frame)
     step = settings.get("time_step")
+    count = settings.get("n_timepoints")
+    if count is None:
+        # Not every results file scores per timepoint; only check those
+        # that recorded how many they used.
+        pass
+    elif isinstance(count, int) and count < MIN_TIMEPOINTS_FOR_P:
+        problems.append(
+            f"only {count} timepoints, below {MIN_TIMEPOINTS_FOR_P}: a "
+            f"one-sided Wilcoxon over {count} pairs cannot go below "
+            f"p = {1 / 2 ** count:.3f}, so any non-significant p-value here "
+            "means too little data rather than no effect"
+        )
     if isinstance(step, int) and step > SMOKE_TIME_STEP:
         problems.append(
             f"time_step={step} is a smoke run, too coarse to publish"

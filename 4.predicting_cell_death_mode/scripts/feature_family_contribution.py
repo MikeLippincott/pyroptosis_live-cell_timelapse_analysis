@@ -49,7 +49,7 @@ Run:
 """
 import sys
 from pathlib import Path
-import numpy as np
+import numpy as np, pandas as pd
 ROOT = Path("/home/lippincm/4TB_A/pyroptosis_live-cell_timelapse_analysis")
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT/"4.predicting_cell_death_mode"/"scripts"))
 from sklearn.model_selection import LeaveOneGroupOut
@@ -61,6 +61,7 @@ from utils.config import load_config, narrowed_timepoints
 from utils.data_loading import (TREATMENT_COLUMNS, aggregate_fovs, drop_degenerate_features,
     feature_columns, list_columns, load_profiles)
 from utils.labels import add_treatment_columns
+from utils.results import write_results
 
 config = load_config()
 cols = list_columns(config, "normalized"); feats = feature_columns(cols)
@@ -95,6 +96,7 @@ times = narrowed_timepoints(config.window, lab.Metadata_Time.unique(),
 print(f"pyroptosis vs control | window {config.window.label()}")
 print(f"narrowed to <={_args.max_timepoint}, {len(times)} timepoints\n")
 print(f"  {'family':<22}{'n':>5}{'acc':>8}{'floor':>8}{'gain':>8}{'>0 at':>7}{'p':>8}")
+rows = []
 for name, fl in FAMILIES.items():
     g=[];accs=[]
     for t in times:
@@ -103,3 +105,29 @@ for name, fl in FAMILIES.items():
         a=score(at,fl); accs.append(a); g.append(a-float(np.mean([score(s,fl) for s in sh])))
     g=np.array(g); p=stats.wilcoxon(g,alternative="greater").pvalue
     print(f"  {name:<22}{len(fl):>5}{np.mean(accs):>8.3f}{np.mean(accs)-g.mean():>8.3f}{g.mean():>+8.3f}{(g>0).mean():>6.0%}{p:>8.3f}")
+    rows.append({
+        "family": name,
+        "n_features": len(fl),
+        "accuracy": float(np.mean(accs)),
+        "grouping_floor": float(np.mean(accs) - g.mean()),
+        "gain_above_floor": float(g.mean()),
+        "fraction_above_floor": float((g > 0).mean()),
+        "p_value": float(p),
+    })
+
+# Stamped so check_results.py can audit these numbers against the window.
+_out = Path(__file__).resolve().parents[1] / "results" / "feature_family_contribution.parquet"
+_out.parent.mkdir(parents=True, exist_ok=True)
+write_results(
+    pd.DataFrame(rows),
+    _out,
+    config.window,
+    settings={
+        "max_timepoint": _args.max_timepoint,
+        "time_step": _args.time_step,
+        "block_shuffles": 3,
+        "n_timepoints": len(times),
+        "classes": "pyroptosis vs control",
+        "profile": "normalized",
+    },
+)

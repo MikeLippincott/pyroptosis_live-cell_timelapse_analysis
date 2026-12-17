@@ -1137,3 +1137,53 @@ def test_reading_a_stamp_from_a_file_that_is_not_a_png_is_empty(tmp_path):
     path = tmp_path / "not_an_image.png"
     path.write_text("this is not a png")
     assert read_figure_stamp(path) == {}
+
+
+def test_audit_flags_an_underpowered_cross_check(tmp_path, monkeypatch):
+    """A cross-check run too coarsely must not read as a negative result.
+
+    A one-sided Wilcoxon over n paired timepoints cannot return a p-value
+    below 1/2**n, so at 6 timepoints the floor is 0.016. A coarse run
+    therefore reports a non-significant p-value for an effect that is
+    there. That happened: intensity_across_channels at a time step of 12
+    gave 6 timepoints and p = 0.078 for an effect that is p = 0.001 at a
+    step of 4. The audit has to say so rather than let the number stand.
+    """
+    import importlib.util
+
+    import pandas as pd
+
+    from utils.config import AnalysisWindow, repo_root
+    from utils.results import write_results
+
+    spec = importlib.util.spec_from_file_location(
+        "check_results_under_test", repo_root() / "check_results.py"
+    )
+    audit = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(audit)
+
+    window = AnalysisWindow(1, 288, "test", "test")
+    wanted = (window.start_timepoint, window.end_timepoint)
+
+    too_few = tmp_path / "coarse.parquet"
+    write_results(
+        pd.DataFrame({"gain": [0.2]}),
+        too_few,
+        window,
+        settings={"time_step": 4, "n_timepoints": 6},
+    )
+    status, problems = audit.describe(too_few, wanted)
+    assert status == "stale"
+    assert any("6 timepoints" in p for p in problems)
+    # The message must name the p-value floor, so a reader can see that a
+    # non-significant result at this size carries no information.
+    assert any("0.016" in p for p in problems)
+
+    enough = tmp_path / "fine.parquet"
+    write_results(
+        pd.DataFrame({"gain": [0.2]}),
+        enough,
+        window,
+        settings={"time_step": 4, "n_timepoints": 18},
+    )
+    assert audit.describe(enough, wanted)[0] == "ok"

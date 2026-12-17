@@ -404,20 +404,32 @@ rather than the raw accuracy. The gain is correctly near zero at timepoint 1.
 
 ## A known gap in the infrastructure
 
-The nine cross-check scripts added while chasing the result down to a
-channel **print their findings rather than writing stamped parquet.** Three
-consequences, stated because they affect how much the numbers above can be
-trusted:
+The three scripts carrying the channel result now write stamped parquet,
+so `check_results.py` audits their numbers against the window in force:
+`channel_contribution.parquet`, `feature_family_contribution.parquet` and
+`intensity_across_channels.parquet`.
 
-- `check_results.py` cannot audit them, so nothing detects when a README
-  figure has gone stale against a changed window.
-- The numbers quoted in this file and in module 4's README are only as
-  current as the last run of `run_all.sh`.
-- They are reproducible, since `run_all.sh` now runs all nine, but only by
-  re-running and reading the output.
+**The other six still only print.** `per_class_recall.py`,
+`specification_sweep.py`, `two_class_death_mode.py`,
+`intensity_direction.py`, `held_out_specification_check.py` and
+`reconcile_with_module4.py` are reproducible, since `run_all.sh` runs all
+nine, but only by re-running and reading the output. Nothing detects when a
+number quoted from them has gone stale.
 
-Writing them through `utils.results.write_results` is the obvious next
-piece of infrastructure, and it is not done.
+### The audit now catches an underpowered cross-check
+
+A one-sided Wilcoxon over n paired timepoints cannot return a p-value below
+1/2**n: at 6 timepoints the floor is 0.016, at 5 it is 0.031. So a
+cross-check run too coarsely reports a non-significant p-value for an
+effect that is there, which reads as a negative result rather than as too
+little data.
+
+That happened in this session. `intensity_across_channels.py` at a time
+step of 12 gave 6 timepoints and **p = 0.078 for the effect that is
+p = 0.001 at a step of 4**, and the stamped file recorded it. The audit now
+flags any results file whose settings record fewer than 8 timepoints, and
+names the p-value floor so a reader can see the number carries no
+information.
 
 Four of them were also **hardcoding a cutoff of 69 or 100 timepoints**,
 which silently ignored the window in force and defeated the point of
