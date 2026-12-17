@@ -555,6 +555,47 @@ running the whole thing end to end would have shown it: every individual
 script was correct, and the audit was correct, and the wiring between them
 was not.
 
+### Death mode is perfectly confounded with plate column
+
+Checked directly against the data rather than assumed:
+
+| Class | n wells | plate columns |
+| --- | --- | --- |
+| pyroptosis | 6 | **3, only** |
+| apoptosis | 6 | **2, only** |
+| control | 4 | 2, 3, 4 |
+
+**Every pyroptosis well is in column 3 and every apoptosis well is in column
+2, with no overlap.** This is a property of the plate layout, so no
+train/test split can break it: the first-pass split is stratified 3/4/4
+train and 1/2/2 test, and its test pyroptosis wells are still column 3.
+Resplitting cannot help, and neither can a better-chosen seed.
+
+**This is the single most important reason the headline statistic is a gain
+above a grouping floor and not an accuracy.** The block shuffle moves
+labels between treatments with replicate blocks intact, so when the blocks
+are plate columns the shuffled model inherits exactly the same positional
+information as the real one. Whatever a classifier can learn from column
+position is inside the floor, and only what rises above it is attributable
+to the biology.
+
+Two things follow that are worth stating plainly:
+
+* A raw accuracy from this plate means little on its own, and the
+  per-timepoint accuracies in this repository should never be quoted
+  without their floors. The README tables carry both for that reason.
+* **A thinly estimated floor is not a minor imprecision here, it is the
+  whole measurement.** The earlier finding that 3 block shuffles
+  underestimate the floor by about 0.05, and so inflate every gain by the
+  same amount, matters more on a plate laid out like this one than it would
+  on a randomized plate.
+
+What this design cannot answer is whether a model distinguishing pyroptosis
+from apoptosis has learned the death mode or the column, in any absolute
+sense. The gain above floor is the best available answer and it is a
+comparative one. Breaking the confound needs a plate where treatments are
+randomized across positions.
+
 ### The figures carry hours
 
 Every plot now has an hours scale across the top and keeps frame numbers

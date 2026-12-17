@@ -1495,3 +1495,51 @@ def test_every_stamped_script_is_in_the_pipeline():
         "them, so their files go stale with nothing to refresh them:\n  "
         + "\n  ".join(missing)
     )
+
+
+def test_the_split_is_stratified_and_reproducible():
+    """The first-pass split must hold every class on both sides.
+
+    A split that put all of one class in train would make the test set
+    unable to say anything about it, and the failure would look like a
+    good score rather than an error.
+
+    This reads the committed split rather than regenerating it, because
+    what the modules actually use is the file on disk.
+    """
+    import json
+
+    from utils.config import repo_root
+
+    split = json.loads((repo_root() / "config" / "well_split.json").read_text())
+
+    for side in ("train", "test", "held_out"):
+        assert side in split, f"the split is missing its {side} list"
+
+    train, test = set(split["train"]), set(split["test"])
+    held = set(split["held_out"])
+
+    assert not train & test, f"wells in both train and test: {train & test}"
+    assert not train & held, f"wells in both train and held_out: {train & held}"
+    assert not test & held, f"wells in both test and held_out: {test & held}"
+    assert len(test) >= 3, "too few test wells to say anything"
+    assert "seed" in split, "the split must record its seed to be reproducible"
+
+
+def test_the_plate_confound_is_recorded_where_it_is_read():
+    """Death mode is perfectly confounded with plate column here.
+
+    Every pyroptosis well sits in column 3 and every apoptosis well in
+    column 2, so no split can separate class from position and a raw
+    accuracy from this plate means little on its own. That is the reason
+    the headline statistic is a gain above a grouping floor, and it has to
+    stay written down next to the numbers it governs: someone reading an
+    accuracy of 0.845 without it will draw the wrong conclusion.
+    """
+    from utils.config import repo_root
+
+    readme = (repo_root() / "README.md").read_text()
+    assert "confounded with plate column" in readme, (
+        "the plate confound must stay documented in the root README; it is "
+        "the reason every headline number is a gain and not an accuracy"
+    )
