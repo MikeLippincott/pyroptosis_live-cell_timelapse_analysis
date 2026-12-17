@@ -1927,14 +1927,22 @@ def test_the_specification_sweep_table_matches_its_file():
         ("apoptosis / control", "apop vs control"),
     ):
         row = re.search(
-            rf"^\| {re.escape(row_label)} \| ([+-][\d.]+) \| ([+-][\d.]+) \|",
+            rf"^\| {re.escape(row_label)} \| ([+-][\d.]+) \| ([+-][\d.]+) \| "
+            rf"([+-][\d.]+) \|",
             readme,
             re.MULTILINE,
         )
         assert row, f"the sweep table has no {row_label} row"
+        hci = gains.loc[class_set, "hci"]
+        sytox = gains.loc[class_set, "single_marker"]
         for name, stated, actual in (
-            ("HCI", float(row.group(1)), gains.loc[class_set, "hci"]),
-            ("SYTOX", float(row.group(2)), gains.loc[class_set, "single_marker"]),
+            ("HCI", float(row.group(1)), hci),
+            ("SYTOX", float(row.group(2)), sytox),
+            # The difference is the row's headline and was uncaptured: the
+            # regex took two columns where the table has three, so a wrong
+            # difference passed. Found by mutating +0.092 to +0.192 and
+            # watching this test stay green.
+            ("difference", float(row.group(3)), hci - sytox),
         ):
             assert abs(stated - actual) < 0.002, (
                 f"the sweep table states {row_label} {name} as {stated:+.3f} "
@@ -2922,3 +2930,75 @@ def test_module_3_onset_summary_matches_its_file():
                 f"hours ({hours:.1f} h at ten minutes a timepoint). The "
                 f"row reads: {line.strip()}"
             )
+
+
+def test_the_main_readme_position_table_matches_its_file():
+    """The confound table in the top-level README was unpinned.
+
+    test_the_pooled_table_matches_its_file covers module 4's own copy of
+    the plate-position numbers. The top-level README carries a different
+    cut of the same file, and nothing checked it: mutating 0.583 to 0.483
+    left every test green.
+
+    That is the hazard of one file being quoted in two places. The second
+    copy looks covered because the first one is.
+    """
+    import re
+
+    from utils.config import repo_root
+    from utils.results import read_results
+
+    path = (
+        repo_root()
+        / "4.predicting_cell_death_mode"
+        / "results"
+        / "plate_position.parquet"
+    )
+    if not path.is_file():
+        pytest.skip("the plate-position file has not been generated yet")
+    by_check = read_results(path).set_index("check")
+    readme = (repo_root() / "README.md").read_text()
+
+    rows = (
+        ("real", "block_shuffle_hci", "accuracy"),
+        (
+            "moved between treatments, replicate blocks kept",
+            "block_shuffle_hci",
+            "grouping_floor",
+        ),
+        (
+            "plate row and column alone, no image features",
+            "position_only",
+            "accuracy",
+        ),
+    )
+    for label, check, column in rows:
+        assert check in by_check.index, (
+            f"plate_position.parquet has no {check} row, which the main "
+            f"README quotes as '{label}'"
+        )
+        actual = float(by_check.loc[check, column])
+        match = re.search(
+            rf"^\| {re.escape(label)} \| ([\d.]+) \|", readme, re.MULTILINE
+        )
+        assert match, f"the main README has no position row for '{label}'"
+        stated = float(match.group(1))
+        assert abs(stated - actual) < 0.002, (
+            f"the main README states {stated:.3f} for '{label}' but "
+            f"plate_position.parquet gives {actual:.3f}"
+        )
+
+    # Check the sentence, not the file. An earlier version of this asked
+    # only whether "+0.109" appeared anywhere in the README, and it appears
+    # three times, so changing the one that matters left the test green.
+    gain = float(by_check.loc["block_shuffle_hci", "gain_above_floor"])
+    sentence = re.search(r"real labels add \*\*([+-][\d.]+)\*\*", readme)
+    assert sentence, (
+        "the main README no longer carries the sentence telling the reader "
+        "to quote the gain rather than the accuracy"
+    )
+    stated_gain = float(sentence.group(1))
+    assert abs(stated_gain - gain) < 0.002, (
+        f"the main README says the real labels add {stated_gain:+.3f}, but "
+        f"plate_position.parquet gives {gain:+.3f}"
+    )
