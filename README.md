@@ -891,8 +891,17 @@ How much this matters, measured on the HCI features:
 | --- | --- |
 | real | 0.909 |
 | moved between treatments, replicate blocks kept | 0.800 |
-| shuffled per well, blocks broken | 0.29 |
+| shuffled per well, blocks broken | 0.294 |
 | plate row and column alone, no image features | 0.583 |
+
+Three of those rows come from `plate_position.parquet`. The per-well
+shuffle does not: `test_plate_position.py` computes only the block
+shuffle, so that row is the early-window null pooled over the four
+feature sets in `death_mode_over_time.parquet`, a different analysis
+under a different window. It is quoted here because a label shuffle that
+breaks the replicate blocks is the right comparison for the two rows
+above it, but it is not from the same run, and it was carried as 0.29
+when the file gives 0.294.
 
 Most of the accuracy comes from replicate wells resembling each other,
 which on this layout cannot be told apart from them being neighbours. The

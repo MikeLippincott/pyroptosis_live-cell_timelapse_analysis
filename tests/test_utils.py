@@ -2935,8 +2935,13 @@ def test_module_3_onset_summary_matches_its_file():
                 f"{label}: the README does not quote the {name} onset "
                 f"timepoint {timepoint:.0f}. The row reads: {line.strip()}"
             )
-            hours = timepoint * 10 / 60
-            assert any(abs(n - hours) < 0.1 for n in numbers), (
+            # Compare against the rounded figure the README should carry,
+            # not with a loose tolerance. At 0.1 the SYTOX earliest cell
+            # was uncovered: tp 2 is 0.333 h, so a wrong 0.4 sat 0.067
+            # away and passed. Small hour values need an exact match on
+            # the rounding, which is what a reader sees anyway.
+            hours = round(timepoint * 10 / 60, 1)
+            assert any(abs(n - hours) < 0.001 for n in numbers), (
                 f"{label}: the README does not quote the {name} onset in "
                 f"hours ({hours:.1f} h at ten minutes a timepoint). The "
                 f"row reads: {line.strip()}"
@@ -3002,6 +3007,37 @@ def test_the_main_readme_position_table_matches_its_file():
     # Check the sentence, not the file. An earlier version of this asked
     # only whether "+0.109" appeared anywhere in the README, and it appears
     # three times, so changing the one that matters left the test green.
+    # The per-well shuffle row is borrowed from another analysis:
+    # test_plate_position.py computes only the block shuffle. It is pinned
+    # to its real source so the borrowing cannot drift unnoticed, which is
+    # how it came to read 0.29 against a file giving 0.294.
+    over_time = (
+        repo_root()
+        / "4.predicting_cell_death_mode"
+        / "results"
+        / "death_mode_over_time.parquet"
+    )
+    if over_time.is_file():
+        frame = read_results(over_time)
+        early_null = float(
+            frame[frame["Metadata_Time"] < 100]["null_accuracy"].mean()
+        )
+        shuffle_row = re.search(
+            r"^\| shuffled per well, blocks broken \| ([\d.]+) \|",
+            readme,
+            re.MULTILINE,
+        )
+        assert shuffle_row, (
+            "the main README has no per-well shuffle row in the position "
+            "table"
+        )
+        stated_null = float(shuffle_row.group(1))
+        assert abs(stated_null - early_null) < 0.002, (
+            f"the main README states {stated_null} for the per-well "
+            f"shuffle, but the early-window null pooled over the feature "
+            f"sets in death_mode_over_time.parquet is {early_null:.4f}"
+        )
+
     gain = float(by_check.loc["block_shuffle_hci", "gain_above_floor"])
     sentence = re.search(r"real labels add \*\*([+-][\d.]+)\*\*", readme)
     assert sentence, (
