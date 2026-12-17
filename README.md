@@ -365,6 +365,15 @@ earlier" as unresolved, and "HCI is more specific" as the supported claim.
 
 ### Module 4: HCI identifies the death mode about 40 timepoints earlier
 
+"Earlier" here is not the claim module 3 just failed to support, and the
+two are easy to run together when skimming headings. Module 3 asks when a
+well first LEAVES the controls, and finds the two readouts notice that at
+the same time. Module 4 asks when a model can first say WHICH death mode
+a well is in, and finds HCI gets there 40 timepoints, 6.7 hours, before
+SYTOX. A readout can depart from control at the same moment as another
+and still carry far more information about what the departure means.
+Detection timing is unresolved; identification timing is this table.
+
 Scored one timepoint at a time, leave-one-well-out over the 16 labelled
 wells. Scoring the whole timelapse at once is useless here: every feature
 set reaches a per-well accuracy of 1.000, so the measure saturates.
