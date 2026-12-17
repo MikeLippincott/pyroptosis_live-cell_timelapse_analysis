@@ -167,6 +167,14 @@ echo "--- cross-checks on the death-mode result ---"
     --time-step "$CHECK_STEP"
 "$PYTHON" -W ignore 4.predicting_cell_death_mode/scripts/two_class_death_mode.py \
     --time-step "$CHECK_STEP" --block-shuffles "$CHECK_SHUFFLES"
+# The floor-noise measurement, which settles whether a thin grouping-floor
+# estimate is biased or merely noisy. It is the slowest step in the file by
+# a wide margin: 12 repeats at five shuffle counts is about 6800 leave-one-
+# well-out fits. It earns the cost by being window-dependent, so a changed
+# window changes its answer, and its table in the top-level README would
+# otherwise quote a file nothing refreshes.
+"$PYTHON" -W ignore 4.predicting_cell_death_mode/scripts/measure_floor_noise.py
+
 "$PYTHON" -W ignore 3.compare_sytox_to_CL/scripts/reconcile_with_module4.py
 
 # --strict so the pipeline FAILS when its own output does not pass. Without

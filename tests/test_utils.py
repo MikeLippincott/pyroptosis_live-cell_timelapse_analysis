@@ -3938,3 +3938,99 @@ def test_the_main_readme_copies_of_two_module_tables_match_their_files():
                     f"'{label}' is given a {name} of {stated} but the "
                     f"file gives {actual:.4f}"
                 )
+
+
+def _argparse_default(path, flag):
+    """The default of one argparse flag, read from the script's own source.
+
+    Reading the source rather than importing it matters here: these
+    modules do their analysis at import time, so importing one to inspect
+    its parser would run a model fit and overwrite a results file. That
+    exact mistake is recorded in measure_floor_noise.py's own comments.
+    """
+    import ast
+
+    tree = ast.parse(path.read_text())
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        attribute = getattr(node.func, "attr", None)
+        if attribute != "add_argument":
+            continue
+        names = [
+            a.value
+            for a in node.args
+            if isinstance(a, ast.Constant) and isinstance(a.value, str)
+        ]
+        if flag not in names:
+            continue
+        for keyword in node.keywords:
+            if keyword.arg == "default" and isinstance(
+                keyword.value, ast.Constant
+            ):
+                return keyword.value.value
+    return None
+
+
+def test_the_reachable_p_table_matches_the_scripts():
+    """The p-value floor table, against the code rather than itself.
+
+    Three rows, all uncovered. The arithmetic half is easy, 1/(n+1) for a
+    permutation test and 1/2**n for a signed-rank test over n pairs. The
+    half worth having is the resample COUNT: if a script's default moved
+    from 20 to 50, every floor in this table would be wrong while its
+    arithmetic stayed self-consistent.
+
+    So the counts come from each script's argparse defaults, parsed from
+    source. The modules run their analysis on import, so importing one to
+    read its parser would fit a model and overwrite a results file.
+    """
+    import re
+
+    from utils.config import repo_root
+
+    readme = (repo_root() / "README.md").read_text()
+    scripts = repo_root() / "4.predicting_cell_death_mode" / "scripts"
+
+    for filename, flag in (
+        ("test_plate_position.py", "--block-shuffles"),
+        ("train_death_mode.py", "--null-repeats"),
+    ):
+        path = scripts / filename
+        if not path.is_file():
+            continue
+        default = _argparse_default(path, flag)
+        assert isinstance(default, int), (
+            f"could not read {flag}'s default out of {filename}"
+        )
+        row = re.search(
+            rf"^\| `{re.escape(filename)}`[^|]*\| (\d+) \| ([\d.]+) \|",
+            readme,
+            re.MULTILINE,
+        )
+        assert row, (
+            f"the reachable-p table has no row for {filename}"
+        )
+        assert int(row.group(1)) == default, (
+            f"the table says {filename} uses {row.group(1)} resamples, "
+            f"but {flag} defaults to {default}"
+        )
+        floor = 1.0 / (default + 1)
+        assert abs(float(row.group(2)) - floor) < 0.0006, (
+            f"the table gives {filename} a smallest reachable p of "
+            f"{row.group(2)}, but 1/({default}+1) is {floor:.4f}"
+        )
+
+    wilcoxon = re.search(
+        r"^\| the per-timepoint Wilcoxon tests \| (\d+) pairs \| ([\d.]+) \|",
+        readme,
+        re.MULTILINE,
+    )
+    assert wilcoxon, "the reachable-p table has no Wilcoxon row"
+    pairs = int(wilcoxon.group(1))
+    floor = 1.0 / (2**pairs)
+    assert abs(float(wilcoxon.group(2)) - floor) < 0.000005, (
+        f"the table gives the Wilcoxon tests a smallest reachable p of "
+        f"{wilcoxon.group(2)}, but with {pairs} pairs 1/2**{pairs} is "
+        f"{floor:.6f}"
+    )

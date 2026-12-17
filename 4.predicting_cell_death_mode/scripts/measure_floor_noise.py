@@ -25,6 +25,16 @@ sys.path.insert(0, str(ROOT / "4.predicting_cell_death_mode" / "scripts"))
 # importing it here overwrote two_class_death_mode.parquet with whatever
 # arguments leaked through. The audit caught it; the fix is not to import
 # a script that does work on import.
+# This script now writes a results file at module level too, so it is
+# subject to the rule it once broke in two_class_death_mode: importing it
+# would run 6800 model fits and overwrite floor_noise.parquet.
+if __name__ != "__main__":
+    raise ImportError(
+        "measure_floor_noise is a script, not a module: it runs its "
+        "analysis and writes its results file at import time. Import what "
+        "you need from utils, or run this script as a subprocess."
+    )
+
 from test_plate_position import shuffle_labels_by_block  # noqa: E402
 from utils.models import build_model
 from utils.config import load_config, narrowed_timepoints  # noqa: E402
@@ -38,6 +48,11 @@ from utils.data_loading import (  # noqa: E402
     load_profiles,
 )
 from utils.labels import add_treatment_columns  # noqa: E402
+from utils.results import (  # noqa: E402
+    describe_path,
+    resolve_output,
+    write_results,
+)
 from utils.metrics import leave_one_well_out_score  # noqa: E402
 
 
@@ -53,6 +68,13 @@ _ap.add_argument("--time-step", type=int, default=12)
 _ap.add_argument("--repeats", type=int, default=12,
                  help="How many independent floor estimates per shuffle "
                       "count. The spread across these is the measurement.")
+# This script printed its table and wrote nothing, so the two shuffle
+# tables in the top-level README quoted numbers no file held. A sweep over
+# every README cell found them: unpinnable, because there was nothing to
+# pin them to.
+_ap.add_argument("--output", type=Path, default=None,
+                 help="Where to write the per-repeat floor estimates. "
+                      "Defaults to the module's results directory.")
 _args = _ap.parse_args()
 _config = load_config()
 
@@ -96,6 +118,23 @@ for n, group in frame.groupby("n_shuffles"):
         f"  {n:>9}{group.floor.mean():>12.3f}{group.floor.std():>9.3f}"
         f"{group.floor.min():>8.3f}{group.floor.max():>8.3f}"
     )
+
+destination = resolve_output(
+    _args.output,
+    ROOT / "4.predicting_cell_death_mode" / "results" / "floor_noise.parquet",
+)
+write_results(
+    frame,
+    destination,
+    settings={
+        "max_timepoint": _args.max_timepoint,
+        "time_step": _args.time_step,
+        "repeats": _args.repeats,
+        "n_timepoints": len(times),
+        "feature_set": "hci",
+    },
+)
+print(f"\n  wrote {describe_path(destination)}")
 
 reference = frame.loc[frame.n_shuffles == 30, "floor"].mean()
 print(f"\n  Taking 30 shuffles as the reference ({reference:.3f}):")
