@@ -313,7 +313,7 @@ Scored one timepoint at a time, leave-one-well-out over the 16 labelled
 wells. Scoring the whole timelapse at once is useless here: every feature
 set reaches a per-well accuracy of 1.000, so the measure saturates.
 
-| Feature set | Early (tp<100) | Late (tp>=100) | First holds 0.8 |
+| Feature set | Early (tp<100) | Late (tp>=100) | First reaches 0.8 |
 | --- | --- | --- | --- |
 | HCI | 0.744 | 0.902 | tp 49 |
 | HCI + SYTOX | 0.733 | 0.880 | tp 49 |
@@ -462,6 +462,22 @@ from an earlier commit of this file is inflated by roughly 0.05.**
 The conclusions are unchanged. CL640 Intensity stays strongly positive and
 significant; SYTOX Intensity stays strongly negative and above its floor at
 none of the timepoints.
+
+### A column that no script produced, and that was mislabelled
+
+Both READMEs carried a column headed **"First holds 0.8"** reading 49, 49,
+73 and 89. No script produced those numbers: I computed them by hand and
+typed them in, which is the same unreproducibility this file complains
+about elsewhere.
+
+They were also mislabelled. They are the first timepoint each set
+**reaches** 0.8, which is not holding it. HCI reaches 0.8 at timepoint 49
+and then dips to 0.78 once, at timepoint 201, so the first timepoint from
+which it never falls below is 209. The numbers are right; the verb was not.
+
+`death_mode_over_time.py` now reports both definitions, so the difference
+is visible rather than hidden behind a word, and the column is renamed to
+"first reaches 0.8".
 
 ### The audit now catches a thinly estimated floor
 

@@ -32,7 +32,7 @@ python scripts/test_plate_position.py
 
 Scored one timepoint at a time, leave-one-well-out over 16 labelled wells:
 
-| Feature set | Early (tp<100) | Late (tp>=100) | First holds 0.8 |
+| Feature set | Early (tp<100) | Late (tp>=100) | First reaches 0.8 |
 | --- | --- | --- | --- |
 | HCI | 0.744 | 0.902 | tp 49 |
 | SYTOX | 0.517 | 0.873 | tp 89 |

@@ -250,6 +250,7 @@ def main(argv: list[str] | None = None) -> int:
         },
     )
 
+    report_when_each_set_reaches(results, 0.8)
     print("\nMean balanced accuracy over time, by feature set")
     print(
         f"  {'feature set':<24}{'overall':>9}{'early':>9}{'late':>9}"
@@ -275,6 +276,42 @@ def main(argv: list[str] | None = None) -> int:
         shown = out_path
     print(f"\nWrote {shown}")
     return 0
+
+def report_when_each_set_reaches(results: pd.DataFrame, level: float) -> None:
+    """When does each feature set first reach `level`, and does it stay there?
+
+    Both READMEs carried a column headed "First holds 0.8" whose numbers no
+    script produced: I computed them by hand and typed them in. They were
+    also mislabelled. They are the first timepoint each set REACHES 0.8,
+    which is not the same as holding it: HCI reaches 0.8 at timepoint 49 and
+    then dips to 0.78 once, at timepoint 201, so the first timepoint from
+    which it never falls below again is 209.
+
+    Reporting both makes the difference visible instead of hiding it behind
+    a verb.
+
+    Args:
+        results: Per-timepoint accuracies, one row per feature set and time.
+        level: The accuracy to look for.
+    """
+    print(f"\nWhen each feature set reaches a balanced accuracy of {level}")
+    print(f"  {'feature set':<24}{'first reaches':>14}{'never below after':>19}")
+    for name in sorted(results["feature_set"].unique()):
+        rows = results.loc[results["feature_set"] == name].sort_values(
+            "Metadata_Time"
+        )
+        accuracy = rows["balanced_accuracy"].to_numpy()
+        times = rows["Metadata_Time"].to_numpy()
+
+        reached = times[accuracy >= level]
+        first = int(reached[0]) if len(reached) else None
+
+        sustained = None
+        for index in range(len(accuracy)):
+            if (accuracy[index:] >= level).all():
+                sustained = int(times[index])
+                break
+        print(f"  {name:<24}{str(first):>14}{str(sustained):>19}")
 
 
 if __name__ == "__main__":
