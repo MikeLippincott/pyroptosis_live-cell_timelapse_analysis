@@ -208,11 +208,15 @@ crowding predicts.
 features (+0.215). Texture +0.060, RadialDistribution +0.063, Granularity
 -0.200.
 
-`intensity_across_channels.py` holds the family fixed: CL640 +0.262
-(p = 0.001), NucleoLive +0.083, CL488 -0.201, **SYTOX -0.272, above its
-floor at none of 18 timepoints, with 45 features against CL640's 39**. The
-advantage is the channel, not the feature count. Pooling all four gives
-+0.003.
+`intensity_across_channels.py` holds the family fixed, floor over 15 block
+shuffles: CL640 +0.217 (p = 0.001), NucleoLive +0.062, CL488 -0.210,
+**SYTOX -0.270, above its floor at none of the timepoints, with 45 features
+against CL640's 39**. The advantage is the channel, not the feature count.
+Pooling all four gives -0.014.
+
+At 3 shuffles these read +0.262 and -0.272: too few shuffles underestimate
+the floor by about 0.05 and inflate every gain by the same amount. See the
+root README.
 
 16 comparisons were made to reach this; Bonferroni leaves p = 0.016.
 

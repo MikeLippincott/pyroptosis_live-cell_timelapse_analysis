@@ -110,13 +110,15 @@ channel: fewer features cannot memorize which well is which, so they face a
 lower floor. Holding the family fixed and varying only the channel settles
 it. `intensity_across_channels.py`:
 
-| Intensity features of | n | gain | above floor at | p |
-| --- | --- | --- | --- | --- |
-| CL488 | 45 | -0.201 | 11% | 1.000 |
-| **CL640** | 39 | **+0.262** | 78% | **0.001** |
-| NucleoLive | 41 | +0.083 | 67% | 0.132 |
-| **SYTOX** | 45 | **-0.272** | **0%** | 1.000 |
-| all four pooled | 170 | +0.003 | 56% | 0.433 |
+| Intensity features of | n | floor | gain | above floor at | p |
+| --- | --- | --- | --- | --- | --- |
+| CL488 | 45 | 0.565 | -0.210 | 11% | 1.000 |
+| **CL640** | 39 | 0.524 | **+0.217** | 78% | **0.001** |
+| NucleoLive | 41 | 0.533 | +0.062 | 67% | 0.106 |
+| **SYTOX** | 45 | 0.597 | **-0.270** | **0%** | 1.000 |
+| all four pooled | 170 | 0.544 | -0.014 | 56% | 0.551 |
+
+Floor averaged over 15 block shuffles at a time step of 4.
 
 **With MORE features than CL640, SYTOX intensity is above its floor at none
 of the 18 timepoints.** The advantage is the channel, not the feature count.
@@ -416,26 +418,33 @@ so `check_results.py` audits their numbers against the window in force:
 nine, but only by re-running and reading the output. Nothing detects when a
 number quoted from them has gone stale.
 
-### How precise these gain figures are: not very
+### Three block shuffles were inflating every gain figure
 
-Running `specification_sweep.py` at a time step of 12 instead of 8, which
-changes only how many timepoints are sampled from the same data:
+The grouping floor was averaged over 3 block shuffles, and at that count the
+gain figures moved by up to 0.1 between time steps. Raising it to 15 did not
+just steady them, it moved them: **the floor came out higher, so every gain
+came out smaller.**
 
-| Class set | HCI gain at step 8 | at step 12 |
+For CL640 Intensity, pyroptosis versus control at a time step of 4:
+
+| Shuffles | floor | gain |
 | --- | --- | --- |
-| all three | +0.105 | +0.125 |
-| pyroptosis / apoptosis | +0.137 | +0.191 |
-| pyroptosis / control | +0.221 | +0.320 |
-| apoptosis / control | +0.012 | +0.069 |
+| 3 | 0.478 | +0.262 |
+| 15 | 0.524 | **+0.217** |
 
-The ordering is unchanged and apoptosis-versus-control remains the only
-class set where HCI does not beat SYTOX significantly (p = 0.180 against
-0.222). **But the magnitudes move by up to 0.1.** The grouping floor is
-averaged over 3 block shuffles, which is too few to pin it down.
+Averaging 3 shuffles underestimated the floor by about 0.05, which inflated
+the gain by the same amount. That is a systematic bias, not noise: too few
+shuffles under-sample the accuracy reachable from replicate grouping alone,
+and the gain is measured against it.
 
-So read the ordering, the sign, and the p-values. **Do not read the second
-decimal of any gain figure in this README as stable.** Raising the shuffle
-count is cheap and is the obvious fix; it has not been done.
+Every gain figure in this README was regenerated at 15 shuffles. Across time
+steps 4 and 8 the headline now moves by 0.012 rather than by 0.1, so the
+second decimal is meaningful where it was not before. **Any number quoted
+from an earlier commit of this file is inflated by roughly 0.05.**
+
+The conclusions are unchanged. CL640 Intensity stays strongly positive and
+significant; SYTOX Intensity stays strongly negative and above its floor at
+none of the timepoints.
 
 ### The audit now catches an underpowered cross-check
 
