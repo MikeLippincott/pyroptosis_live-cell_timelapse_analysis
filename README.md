@@ -498,6 +498,8 @@ Beyond the audit, the test suite enforces rules the audit cannot see:
 | Every stamped script appears in `run_all.sh` | A stamped file nothing regenerates goes stale forever |
 | A script other scripts import does nothing at module level | Six scripts imported `build_model` from a script; it now lives in `utils.models` |
 | A label covering one compound is documented as such | All three did, and it was written down nowhere |
+| A path flag is honoured by every read of that file | One flag was honoured in one place and ignored in another |
+| Reading outside the shared window is justified in the code | Three do it on purpose; a fourth should have to argue for it |
 
 A refactor is checked by re-running a script at its **published settings**,
 read from the stamp, and diffing every numeric column against the file on
@@ -816,6 +818,32 @@ carrying one tunable window in an intermediate file. They now go through
 configured window. The `--max-timepoint 69` defaults remain, because that
 is where the channel result separates from the crowding confound, but they
 can no longer reach outside the window.
+
+## The analysis window, and how it reaches every module
+
+`config/analysis_config.yaml` carries the window, and
+`utils.load_profiles` applies it **by default**. No script has to remember
+to honour it, which is the point: the failure mode worth designing against
+is a module quietly analysing a range the configuration does not describe.
+
+Three scripts read the whole timelapse on purpose, each saying why where
+the code is:
+
+| Script | Why |
+| --- | --- |
+| `assess_photobleaching.py` | It decides the window, so it must see every frame |
+| `plot_photobleaching.py` | The figure shows the whole run on purpose |
+| `make_split.py` | It splits wells, and wells do not depend on the window |
+
+A fourth has to argue for itself in a test rather than appear silently.
+`make_split.py` is the one worth spelling out: applying the window there
+would make the train/test split depend on it, so narrowing the window
+could reshuffle train and test.
+
+**The window is still the full 1-288.** Module 1 proposes 1-69 and nothing
+has applied it, because the evidence now argues against: HCI gains +0.044
+inside that range against +0.092 over timepoints 1-99. That decision is
+yours; the machinery is tested and waiting on `--write-window`.
 
 ## Each class is one compound
 

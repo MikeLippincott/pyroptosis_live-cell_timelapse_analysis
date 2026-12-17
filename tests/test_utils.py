@@ -2302,3 +2302,56 @@ def test_a_path_flag_is_honoured_everywhere_the_file_is_read():
         "so that read bypasses the flag and one run can mix two "
         "sources:\n  " + "\n  ".join(offenders)
     )
+
+
+def test_every_escape_from_the_shared_window_is_deliberate():
+    """The window is opt-out, and each opt-out must be justified.
+
+    load_profiles applies the analysis window by default, so no script has
+    to remember to. The hazard is the other direction: apply_window=False
+    reads the whole timelapse, and a script that does so quietly stops
+    honouring the window the user set.
+
+    Three do it for good reasons, named below. A fourth must be argued for
+    here rather than appearing silently.
+    """
+    import re
+
+    from utils.config import repo_root
+
+    allowed = {
+        "assess_photobleaching.py": "decides the window, so it must see every frame",
+        "plot_photobleaching.py": "the figure shows the whole timelapse on purpose",
+        "make_split.py": "splits wells, which do not depend on the window",
+    }
+
+    found = {}
+    for script in sorted(repo_root().glob("*/scripts/*.py")):
+        source = script.read_text()
+        for match in re.finditer(r"apply_window\s*=\s*False", source):
+            line = source[: match.start()].count("\n") + 1
+            found.setdefault(script.name, []).append(line)
+
+    unexpected = {k: v for k, v in found.items() if k not in allowed}
+    assert not unexpected, (
+        "these scripts read outside the shared analysis window without a "
+        "recorded reason. If the reason is good, add it to this test's "
+        f"allowed list and to the code: {unexpected}"
+    )
+
+    # And the justification must actually be written where the code is.
+    undocumented = []
+    for name in found:
+        path = next(repo_root().glob(f"*/scripts/{name}"))
+        if "apply_window=False" not in path.read_text().replace(" ", ""):
+            continue
+        source = path.read_text()
+        for match in re.finditer(r"apply_window\s*=\s*False", source):
+            before = source[: match.start()].rsplit("\n\n", 1)[-1]
+            if "apply_window=False" not in before and "#" not in before:
+                undocumented.append(f"{name} line {source[:match.start()].count(chr(10)) + 1}")
+
+    assert not undocumented, (
+        "these opt-outs have no comment saying why, so the next reader "
+        f"cannot tell whether they are deliberate: {undocumented}"
+    )

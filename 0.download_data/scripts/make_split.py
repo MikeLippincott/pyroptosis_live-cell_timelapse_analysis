@@ -47,6 +47,10 @@ def main(argv: list[str] | None = None) -> int:
     config = load_config()
 
     # Only the treatment metadata is needed, so no features are read.
+    # apply_window=False: the split assigns WELLS, and which timepoints are
+    # in the window has no bearing on which wells exist. Applying it would
+    # make the split silently depend on the window, so that narrowing the
+    # window could reshuffle train and test.
     frame = load_profiles(
         config,
         columns=list(TREATMENT_COLUMNS),
