@@ -1609,3 +1609,112 @@ def test_the_readme_table_matches_the_file_that_produced_it():
                 f"but the results file gives {actual:.3f}. Re-run the module "
                 "and update the table together."
             )
+
+
+def test_the_pooled_table_matches_its_file():
+    """The pooled table drifted furthest, so it is checked too.
+
+    It stated HCI 0.847/0.724 and SYTOX 0.778/0.593 while the file gives
+    0.909/0.800 and 0.782/0.670, and the SYTOX row had no producer at all
+    until test_plate_position.py was made to score both feature sets.
+    """
+    import re
+
+    import pandas as pd
+
+    from utils.config import repo_root
+
+    root = repo_root()
+    path = (
+        root / "4.predicting_cell_death_mode" / "results" / "plate_position.parquet"
+    )
+    if not path.is_file():
+        import pytest
+
+        pytest.skip("the plate-position file has not been generated yet")
+
+    frame = pd.read_parquet(path)
+    by_check = frame.set_index("check")
+
+    needed = {"block_shuffle_hci", "block_shuffle_single_marker"}
+    missing = needed - set(by_check.index)
+    assert not missing, (
+        "plate_position.parquet is missing rows the README quotes: "
+        f"{sorted(missing)}. Both feature sets must come from one run, "
+        "because each is read against its own floor."
+    )
+
+    readme = (root / "4.predicting_cell_death_mode" / "README.md").read_text()
+    section = readme[
+        readme.index("| Feature set | Real | Grouping floor | Gain from correct labels |"):
+    ]
+
+    for label, check in (
+        ("HCI", "block_shuffle_hci"),
+        ("SYTOX", "block_shuffle_single_marker"),
+    ):
+        row = re.search(
+            rf"^\| {label} \| ([\d.]+) \| ([\d.]+) \| ([+-][\d.]+) \|",
+            section,
+            re.MULTILINE,
+        )
+        assert row, f"the pooled table has no {label} row"
+        for name, stated, actual in (
+            ("accuracy", float(row.group(1)), by_check.loc[check, "accuracy"]),
+            ("floor", float(row.group(2)), by_check.loc[check, "grouping_floor"]),
+            ("gain", float(row.group(3)), by_check.loc[check, "gain_above_floor"]),
+        ):
+            assert abs(stated - actual) < 0.002, (
+                f"the pooled table states a {label} {name} of {stated:.3f} "
+                f"but plate_position.parquet gives {actual:.3f}"
+            )
+
+
+def test_the_two_readmes_do_not_contradict_each_other():
+    """The same quantity must read the same in both READMEs.
+
+    The root README carried the pooled table twice: one copy gave HCI
+    0.847 with a floor of 0.724, the next gave 0.909 and 0.800, and both
+    were on the same page. A correction had landed in one and not the
+    other, which is the third time that has happened here.
+
+    Rather than compare prose, this pins the figures that appear in both
+    files to the one file that produces them.
+    """
+    import re
+
+    import pandas as pd
+
+    from utils.config import repo_root
+
+    root = repo_root()
+    path = (
+        root / "4.predicting_cell_death_mode" / "results" / "plate_position.parquet"
+    )
+    if not path.is_file():
+        import pytest
+
+        pytest.skip("the plate-position file has not been generated yet")
+
+    by_check = pd.read_parquet(path).set_index("check")
+    hci_accuracy = by_check.loc["block_shuffle_hci", "accuracy"]
+    hci_floor = by_check.loc["block_shuffle_hci", "grouping_floor"]
+    position = by_check.loc["position_only", "accuracy"]
+
+    readme = (root / "README.md").read_text()
+
+    # The superseded values must not survive anywhere in the root README.
+    for stale, current in (("0.847", hci_accuracy), ("0.724", hci_floor)):
+        for line in readme.splitlines():
+            if stale in line and "+0.123" not in line and "15, 24" not in line:
+                # The history table is allowed to quote old gains, but not
+                # to present an old accuracy or floor as current.
+                assert not re.match(r"^\| (real|moved between|HCI) ", line), (
+                    f"the root README still presents {stale} as current; "
+                    f"the file gives {current:.3f}"
+                )
+
+    assert f"{position:.3f}" in readme, (
+        f"the root README should quote the position-only accuracy "
+        f"{position:.3f} from the results file"
+    )

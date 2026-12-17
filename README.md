@@ -684,15 +684,19 @@ How much this matters, measured on the HCI features:
 
 | Labels | Balanced accuracy |
 | --- | --- |
-| real | 0.847 |
-| moved between treatments, replicate blocks kept | 0.724 |
-| shuffled per well, blocks broken | 0.294 |
-| plate row and column alone, no image features | 0.528 |
+| real | 0.909 |
+| moved between treatments, replicate blocks kept | 0.800 |
+| shuffled per well, blocks broken | 0.29 |
+| plate row and column alone, no image features | 0.583 |
 
 Most of the accuracy comes from replicate wells resembling each other,
 which on this layout cannot be told apart from them being neighbours. The
-real labels add about +0.12 on top of that. Quote the +0.12, not the 0.847,
+real labels add **+0.109** on top of that. Quote the +0.109, not the 0.909,
 as the part that depends on the labels being correct.
+
+Note the fourth row: **plate row and column alone, with no image data at
+all, classify the death mode at 0.583.** That is the confound in its
+rawest form.
 
 **The grouping floor is NOT the same for the two feature sets**, so the raw
 accuracies cannot be compared directly. Pooled over timepoints:

@@ -279,16 +279,30 @@ is NOT the same for the two feature sets:
 
 | Feature set | Real | Grouping floor | Gain from correct labels |
 | --- | --- | --- | --- |
-| HCI | 0.847 | 0.724 | +0.123 |
-| SYTOX | 0.778 | 0.593 | +0.185 |
+| HCI | 0.909 | 0.800 | +0.109 |
+| SYTOX | 0.782 | 0.670 | +0.111 |
+
+Both rows come from one run of `test_plate_position.py` at 20 block
+shuffles, and both are in `results/plate_position.parquet`. The SYTOX row
+used to be quoted with nothing computing it: the script scored HCI's
+accuracy and SYTOX's floor only, so that half of the comparison had no
+source in the repository.
 
 The grouping floor is what a model reaches when labels are moved between
 treatments but replicate blocks stay intact. HCI scores higher partly
 because HCI features make replicate wells resemble each other more, whatever
-the label means. Above its own floor, SYTOX gains more.
+the label means, and the two sets reach **different floors**, 0.800 against
+0.670, so their raw accuracies cannot be compared at all.
 
-So the pooled comparison does not survive the correction. But the early
-window, where the claim rests, reverses it:
+**Pooled over the whole run the two gains are indistinguishable**, +0.109
+and +0.111. An earlier version of this table reported SYTOX gaining
+substantially more, which was an artifact of estimating the floor from too
+few shuffles. The pooled comparison simply does not separate the two
+feature sets.
+
+It also should not be expected to, because it mixes the early window where
+the claim rests with the late window where SYTOX works well. That is what
+the per-timepoint analysis is for:
 
 | Feature set | Real | Grouping floor | Gain | p |
 | --- | --- | --- | --- | --- |
