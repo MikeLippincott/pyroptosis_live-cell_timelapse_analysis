@@ -262,6 +262,37 @@ def describe_figure(path: Path, wanted: tuple[int, int]) -> tuple[str, list[str]
             f"drawn from a smoke run (time_step={step}), not publishable"
         )
 
+    # A figure can match the window and still predate the results it
+    # plots: regenerate a results file without redrawing, and the figure
+    # shows the old numbers while passing every other check here. The
+    # stamp already records when the figure was drawn and which file it
+    # came from, so the comparison costs nothing.
+    drawn_at = stamp.get("drawn_at")
+    source_name = stamp.get("results_source")
+    if drawn_at and source_name:
+        written_at = None
+        for candidate in repo_root().glob(f"*/results/{source_name}"):
+            if candidate.suffix == ".parquet":
+                try:
+                    frame = pd.read_parquet(candidate, columns=["Meta_written_at"])
+                    written_at = str(frame["Meta_written_at"].iloc[0])
+                except Exception:
+                    written_at = None
+            else:
+                try:
+                    with candidate.open(encoding="utf-8") as handle:
+                        meta = json.load(handle).get("_meta") or {}
+                    written_at = meta.get("written_at")
+                except (OSError, ValueError):
+                    written_at = None
+            break
+        if written_at and str(drawn_at) < str(written_at):
+            problems.append(
+                f"drawn at {drawn_at}, before {source_name} was written at "
+                f"{written_at}, so it plots superseded numbers; re-run its "
+                "plot script"
+            )
+
     return ("stale" if problems else "ok"), problems
 
 
