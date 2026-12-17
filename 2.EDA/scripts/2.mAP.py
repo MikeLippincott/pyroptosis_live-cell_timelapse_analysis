@@ -3,22 +3,21 @@
 
 # # 2. mAP
 # Calculate the mean average precision and save the result.
-# 
+#
 # **Question.** How reproducibly does a treatment condition look like itself, relative to every other condition?
-# 
+#
 # **Method.** At each timepoint, for each feature set, `copairs` ranks all other wells by cosine similarity to a query well.
 # A **positive** is a different well of the *same condition* (treatment + dose, e.g. `Nigericin+LPS 5 uM`); a **negative** is
 # a well of any other condition. Average precision is averaged over the replicate wells of a condition to give its mAP.
 # The p-value is a permutation test (1,000 label shuffles), BH-corrected across the 13 conditions at that timepoint.
-# 
+#
 # **Unit.** The well. Each condition has 3 replicate wells (DMSO has 4), so a condition's mAP rests on 3-6 positive pairs. The
 # per-timepoint p-values are therefore coarse, and **adjacent timepoints are not independent**.
-# 
+#
 # **Feature sets.** `all` (1,205 features), `hci_all` (no SYTOX), `sytox`, `hci_shape` (AreaShape only, the baseline for
 # "morphology without any stain intensity").
 
 # In[1]:
-
 
 import sys
 import time
@@ -35,6 +34,7 @@ from utils.profiles import apply_window, feature_sets, load_window
 
 module = root_dir / "2.EDA"
 results_dir = module / "results"
+results_dir.mkdir(exist_ok=True)
 interim = root_dir / "data" / "interim"
 window = load_window(root_dir)
 NULL_SIZE, ALPHA, SEED = 1000, 0.05, 0
@@ -45,9 +45,7 @@ fsets = feature_sets(manifest)
 sets = {"all": fsets["hci_and_sytox"], "hci_all": fsets["hci_all"], "sytox": fsets["sytox"], "hci_shape": fsets["hci_shape"]}
 print({k: len(v) for k, v in sets.items()}, "| conditions:", wells.condition.nunique())
 
-
 # In[2]:
-
 
 def map_one(timepoint: int, set_name: str) -> pd.DataFrame:
     """mAP per condition for one timepoint and feature set."""
@@ -68,9 +66,7 @@ parts = Parallel(n_jobs=24)(delayed(map_one)(t, s) for s in sets for t in timepo
 mAP = pd.concat(parts, ignore_index=True)
 print(f"{len(mAP):,} rows in {time.time() - t0:.0f}s")
 
-
 # In[3]:
-
 
 n_wells = wells.groupby("condition")["Metadata_Well"].nunique().rename("n_wells")
 mAP = mAP.merge(n_wells, left_on="condition", right_index=True)
@@ -81,12 +77,10 @@ mAP.to_csv(results_dir / "map_by_condition_time.csv", index=False)
 print("saved", mAP.shape)
 mAP.groupby("feature_set")[["mean_average_precision", "mean_normalized_average_precision"]].mean().round(3)
 
-
 # `mean_average_precision` is the raw value; `mean_normalized_average_precision` rescales so that 0 is chance for that
 # condition's pair counts, which makes conditions with different numbers of wells comparable.
 
 # In[4]:
-
 
 treated = mAP.loc[mAP.treatment != "DMSO"]
 share = (treated.groupby(["feature_set", "Metadata_Time"])["below_corrected_p"].mean().groupby("feature_set").mean().round(3))

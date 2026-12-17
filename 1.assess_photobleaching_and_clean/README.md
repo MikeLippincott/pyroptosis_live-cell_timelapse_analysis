@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Separate three causes of change over a 20 hour timelapse, then decide which
+Separate three causes of change over the 48-hour timelapse (288 frames at 10 minutes per frame), then decide which
 timepoints the later modules may use.
 
 | Cause | What it is | How it shows |
@@ -14,16 +14,13 @@ timepoints the later modules may use.
 Only the DMSO control wells can separate the first two from the third,
 because they received no drug.
 
-## Scripts
+## Notebooks and scripts
 
-```bash
-python scripts/assess_photobleaching.py                  # report only
-python scripts/assess_photobleaching.py --write-window   # also set the window
-python scripts/plot_photobleaching.py
-```
+Run via `just module 1` (or execute the notebooks in order):
 
-`--write-window` is deliberate, not the default: the window applies to every
-module, so a person decides it after reading the report and the figure.
+1. `notebooks/0.assess_photobleaching.ipynb` (`scripts/0.assess_photobleaching.py`): tracks per-channel mean cell intensity (z-scored) in the 4 DMSO control wells, computes per-well drift slopes, reports sustained threshold crossings (0.25, 0.5, 1.0 SD for 6 consecutive frames = 1 h), and writes `results/window_recommendation.json` (descriptive only; `config/analysis_window.json` is not modified automatically).
+2. `notebooks/1.assess_phototoxicity.ipynb` (`scripts/1.assess_phototoxicity.py`): tracks segmented cell counts (`Metadata_single_cell_count`) and SYTOX Green intensity in the 4 DMSO control wells to separate proliferation/crowding from membrane permeabilization.
+3. `notebooks/2.plot_controls.ipynb` (`scripts/2.plot_controls.r`): draws `figures/control_intensity_over_time.png`, `figures/control_cell_number_over_time.png`, and `figures/control_sytox_over_time.png` at 600 dpi.
 
 ## What it found
 

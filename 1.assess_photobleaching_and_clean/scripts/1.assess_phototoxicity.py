@@ -14,7 +14,7 @@
 #    change it independently of viability, and crowding can produce a plateau that is not toxicity.
 # A rising trace is therefore reassuring but not proof of the absence of phototoxicity.
 
-# In[1]:
+# In[ ]:
 
 
 import json
@@ -22,14 +22,13 @@ import sys
 
 import numpy as np
 import pandas as pd
-from IPython.display import Image, display
 from nas_path_package.core import init_notebook, nas_path_check
 
 root_dir, in_notebook = init_notebook()
 data_dir = nas_path_check(root_dir, nas_name="bandicoot")
 sys.path.insert(0, str(root_dir))
 
-from utils.profiles import MINUTES_PER_TIMEPOINT, profile_path, run_r
+from utils.profiles import MINUTES_PER_TIMEPOINT, profile_path
 
 module = root_dir / "1.assess_photobleaching_and_clean"
 results_dir, figures_dir = module / "results", module / "figures"
@@ -37,7 +36,7 @@ results_dir.mkdir(exist_ok=True)
 figures_dir.mkdir(exist_ok=True)
 
 
-# In[2]:
+# In[ ]:
 
 
 source = profile_path("feature_selected", root_dir, data_dir)
@@ -65,7 +64,7 @@ counts.groupby("Metadata_Time")["n_cells"].agg(["mean", "min", "max"]).iloc[[0, 
 # * **local growth rate** in non-overlapping 6 h blocks (36 timepoints); a *negative* block is a decline
 # * **peak** of a 1 h running mean and the change from peak to the last hour
 
-# In[3]:
+# In[ ]:
 
 
 rows = []
@@ -93,7 +92,7 @@ per_well = pd.DataFrame(rows)
 per_well.drop(columns="growth_rate_log2_per_h_by_block").round(3)
 
 
-# In[4]:
+# In[ ]:
 
 
 print("log2 growth rate per hour, by 6 h block, per well (negative = declining):")
@@ -104,7 +103,7 @@ for _, r in per_well.iterrows():
 # Growth rate should fall as the wells fill (crowding), so a declining late block is expected from density alone.
 # What would point to toxicity is an **early** decline or stall, or wells that diverge from each other. Look at the early blocks first.
 
-# In[5]:
+# In[ ]:
 
 
 out = {
@@ -136,7 +135,7 @@ print(json.dumps(out, indent=2))
 # exceeds its baseline by more than a threshold for 6 consecutive timepoints (thresholds fixed in advance, three shown).
 # The signal is an average over all cells in the well, so it is a population shift in permeability, not a count of dead cells.
 
-# In[6]:
+# In[ ]:
 
 
 sytox_cols = {c: f"{c}_Intensity_MeanIntensity_SYTOXGreen" for c in ("Cells", "Nuclei")}
@@ -156,7 +155,7 @@ sy["rise_over_baseline_sd"] = sy["sytox_z"] - sy.groupby(["Metadata_Well", "comp
 sy.to_csv(results_dir / "cytotoxicity_control_sytox.csv", index=False)
 
 
-# In[7]:
+# In[ ]:
 
 
 def first_sustained(flags, persist=6):
@@ -182,7 +181,7 @@ sytox_summary
 
 # Hours are nominal hours since the first frame. A blank means the well never stayed above that threshold for 1 hour.
 
-# In[8]:
+# In[ ]:
 
 
 cells_per_well = counts.set_index(["Metadata_Well", "Metadata_Time"])["n_cells"]

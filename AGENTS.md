@@ -498,6 +498,15 @@ This file is a reusable baseline. More specific project instructions may add dom
 - Do not copy project-specific assumptions into the universal template unless they are broadly applicable.
 - When a project-specific instruction conflicts with this baseline, explain the conflict if it affects scientific validity, data integrity, or user permissions; otherwise follow the more specific instruction.
 
+### Module `run.sh` execution convention
+
+Each numbered analysis module has a declarative `<module>/run.sh` script designed to be run from the git root without `cd`ing into subdirectories:
+
+- Convert notebooks using `uv run jupyter nbconvert --to script --output-dir <module>/scripts <module>/notebooks/*.ipynb`.
+- List each converted script explicitly in execution order using paths relative to git root:
+  - Python scripts: `uv run python <module>/scripts/<script>.py`
+  - R scripts: `uvr run <module>/scripts/<script>.r`
+
 
 
 ---

@@ -3,31 +3,29 @@
 
 # # 4. well and positional effects
 # Use the PCs to test for well and positional effects, and plot the results.
-# 
+#
 # **Why this matters here.** Treatments were not randomized over the plate: whole conditions occupy blocks of columns.
 # Any plate-position effect (edge evaporation, temperature, illumination, focus) is then indistinguishable from a treatment
 # effect. This notebook (a) shows the layout, (b) measures how much of each PC is explained by row and column *beyond*
 # treatment, and (c) measures how large well-to-well variation is among replicate wells.
-# 
+#
 # **Unit.** The well (n = 40). Each well's PC score is averaged over a block of 10 timepoints to give one value per well, so the
 # regressions have 40 observations and are not inflated by repeated timepoints.
-# 
+#
 # **Tests.** For each PC and time block: `PC ~ condition` versus `PC ~ condition + row + column` (F-test, 2 df). Position is
 # estimated only from wells that share a condition but sit at different places, so conditions confined to one column or one
 # row contribute nothing to it. P-values are Benjamini-Hochberg corrected across all PC × block tests.
-# 
+#
 # **Well effect ratio.** SD of well means among replicate wells of a condition divided by the SD across the 10 timepoints inside
 # a well. Above 1 means replicate wells differ from each other by more than a well fluctuates over an hour and a half.
 
 # In[1]:
-
 
 import sys
 
 import numpy as np
 import pandas as pd
 import statsmodels.formula.api as smf
-from IPython.display import Image, display
 from nas_path_package.core import init_notebook
 from scipy import stats
 from statsmodels.stats.anova import anova_lm
@@ -35,10 +33,12 @@ from statsmodels.stats.multitest import multipletests
 
 root_dir, in_notebook = init_notebook()
 sys.path.insert(0, str(root_dir))
-from utils.profiles import load_window, run_r
+from utils.profiles import load_window
 
 module = root_dir / "2.EDA"
 results_dir, figures_dir = module / "results", module / "figures"
+results_dir.mkdir(exist_ok=True)
+figures_dir.mkdir(exist_ok=True)
 window = load_window(root_dir)
 pcs = pd.read_parquet(results_dir / "pca_scores.parquet")
 N_PC, BLOCK = 10, 10
@@ -47,11 +47,9 @@ mid = (first + last) // 2
 blocks = {"early": (first, first + BLOCK - 1), "middle": (mid, mid + BLOCK - 1), "late": (last - BLOCK + 1, last)}
 print(blocks)
 
-
 # ## (a) Plate layout
 
 # In[2]:
-
 
 layout = pcs.drop_duplicates("Metadata_Well")[["Metadata_Well", "plate_row", "plate_col", "treatment", "condition", "treatment_class"]]
 layout["row_letter"] = layout["plate_row"].map(lambda r: chr(64 + r))
@@ -59,11 +57,9 @@ layout.to_csv(results_dir / "plate_layout.csv", index=False)
 print("columns used by each primary class:")
 print(layout.loc[layout.treatment_class != "unassigned"].groupby("treatment_class")["plate_col"].agg(lambda s: sorted(set(s))).to_string())
 
-
 # ## (b) Position beyond treatment, and (c) well effects
 
 # In[3]:
-
 
 rows, wellrows = [], []
 for bname, (a, b) in blocks.items():
@@ -89,9 +85,7 @@ res.to_csv(results_dir / "positional_effects_by_pc.csv", index=False)
 print("tests:", len(res), "| BH q < 0.05:", int((res.q_position_given_condition < 0.05).sum()))
 res.pivot(index="pc", columns="block", values="delta_r2_position").loc[[f"PC{i}" for i in range(1, N_PC + 1)]].round(3)
 
-
 # In[4]:
-
 
 print("PCs with BH q < 0.05 for position beyond treatment:")
 print(res.loc[res.q_position_given_condition < 0.05, ["block", "pc", "delta_r2_position", "q_position_given_condition"]].round(4).to_string(index=False) or "none")
@@ -101,20 +95,17 @@ print("\nposition alone explains (R2), PC1-PC3:")
 print(res.loc[res.pc.isin(["PC1", "PC2", "PC3"]), ["block", "pc", "r2_position_only", "r2_condition"]].round(2).to_string(index=False))
 print("\nwell effect ratio (median over PC1-10):", res.groupby("block")["well_effect_ratio"].median().round(2).to_dict())
 
-
 # ## (d) Control wells only
 # The four DMSO wells are the only condition spread over several columns (2, 3, 4) and rows, so they are the cleanest look at
 # position with treatment held fixed. n = 4: descriptive, no test.
 
 # In[5]:
 
-
 ctl = pcs.loc[(pcs.treatment == "DMSO") & pcs.Metadata_Time.between(*blocks["late"])]
 ctl_means = ctl.groupby(["Metadata_Well", "plate_row", "plate_col"])[["PC1", "PC2", "PC3"]].mean().reset_index()
 ctl_means["row_letter"] = ctl_means["plate_row"].map(lambda r: chr(64 + r))
 print(ctl_means.round(2).to_string(index=False))
 ctl_means.to_csv(results_dir / "control_wells_position_late.csv", index=False)
-
 
 # ## Reading these results
 # * **Position cannot be separated from treatment for the primary classes.** All Nigericin+LPS wells are in column 3 and all
@@ -132,14 +123,13 @@ ctl_means.to_csv(results_dir / "control_wells_position_late.csv", index=False)
 # of the well's own condition (what is left once treatment is removed; any pattern in it that follows row or column is a
 # positional or well-specific effect). Gradients in the residual are tested with a Spearman correlation against plate row and
 # plate column, n = 40 wells, BH-corrected over PC x block x axis.
-# 
+#
 # Limits that follow from the layout: replicate wells of a condition sit in adjacent rows of one column, so a **row** gradient is
 # estimable from residuals but a **column** gradient only from the few conditions split across columns (Flagellin, Thapsigargin,
 # DMSO). The used wells (rows B-O, columns 2-4) are all away from the plate's outer edge (rows A/P, columns 1/24), so true edge
 # evaporation is not testable here.
 
 # In[6]:
-
 
 N_MAP = 4
 mrows = []
@@ -169,7 +159,6 @@ grad["q_residual"] = multipletests(grad["p_residual"], method="fdr_bh")[1]
 grad.round(3).to_csv(results_dir / "plate_pc_gradients.csv", index=False)
 print(f"{len(grad)} tests; q < 0.05 for the residual (treatment removed): {(grad.q_residual < 0.05).sum()}")
 grad.round(3).sort_values("p_residual").head(10)
-
 
 # ## Reading the plate maps
 # Figures are in `5.plot_EDA` (`plate_map_pc1..4.png`, `plate_pc_gradients.png`).

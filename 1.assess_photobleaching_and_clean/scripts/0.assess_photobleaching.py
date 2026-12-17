@@ -16,7 +16,7 @@
 # proliferate (see `1.assess_phototoxicity`), and dye uptake or density change moves intensity too. There is no
 # un-imaged reference well, so imaging-caused loss cannot be separated from biology.
 
-# In[1]:
+# In[ ]:
 
 
 import json
@@ -25,14 +25,13 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from IPython.display import Image, display
 from nas_path_package.core import init_notebook, nas_path_check
 
 root_dir, in_notebook = init_notebook()
 data_dir = nas_path_check(root_dir, nas_name="bandicoot")
 sys.path.insert(0, str(root_dir))
 
-from utils.profiles import CHANNELS, MINUTES_PER_TIMEPOINT, load_window, profile_path, run_r
+from utils.profiles import CHANNELS, MINUTES_PER_TIMEPOINT, load_window, profile_path
 
 module = root_dir / "1.assess_photobleaching_and_clean"
 results_dir, figures_dir = module / "results", module / "figures"
@@ -46,7 +45,7 @@ figures_dir.mkdir(exist_ok=True)
 #   and stays beyond it for `persist` consecutive timepoints (1 hour)
 # * the threshold is an effect size, not a significance level. Three values are reported so the result is not tied to one.
 
-# In[2]:
+# In[ ]:
 
 
 BASELINE_TP = 10
@@ -70,7 +69,7 @@ assert control["Metadata_Well"].nunique() == 4
 print("source:", source)
 
 
-# In[3]:
+# In[ ]:
 
 
 # One trace per well: mean over that well's FOVs.
@@ -84,7 +83,7 @@ long.head()
 
 # ## Size and direction of drift per channel and well
 
-# In[4]:
+# In[ ]:
 
 
 rows = []
@@ -110,7 +109,7 @@ summary
 
 # ## When does the drift become large?
 
-# In[5]:
+# In[ ]:
 
 
 def sustained_departure(trace: np.ndarray, baseline: float, threshold: float, persist: int):
@@ -140,7 +139,7 @@ crossings.pivot(index="channel", columns="threshold_sd", values="crossing_timepo
 # Rows are channels, columns are thresholds (SD units), values are the first timepoint of a sustained departure
 # (`None` = never). Crossing times that move a lot between thresholds are weakly determined and should not be over-read.
 
-# In[6]:
+# In[ ]:
 
 
 primary = crossings.loc[crossings.threshold_sd == PRIMARY_THRESHOLD].set_index("channel")
