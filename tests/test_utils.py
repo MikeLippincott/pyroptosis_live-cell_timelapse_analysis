@@ -1206,10 +1206,15 @@ def test_no_script_hardcodes_a_timepoint_cutoff():
 
     from utils.config import repo_root
 
-    # A cutoff looks like `t < 100`, `Metadata_Time <= 69`, `.t>=100`.
-    pattern = re.compile(
-        r"(?:Metadata_Time|\bt)\s*[<>]=?\s*\d+"
-    )
+    # Two forms, because the first version of this test caught only one.
+    # A CUTOFF looks like `t < 100`, `Metadata_Time <= 69`, `.t>=100`.
+    # A STRIDE looks like `sorted(...)[::24]`, which ignores the window just
+    # as completely while containing no comparison at all. That form sat in
+    # held_out_specification_check.py and this test passed over it.
+    patterns = [
+        re.compile(r"(?:Metadata_Time|\bt)\s*[<>]=?\s*\d+"),
+        re.compile(r"\[::\d+\]"),
+    ]
     offenders = []
     for script in sorted(repo_root().glob("*/scripts/*.py")):
         for number, line in enumerate(script.read_text().splitlines(), 1):
@@ -1219,13 +1224,13 @@ def test_no_script_hardcodes_a_timepoint_cutoff():
             # A comparison against a FLAG is the correct form, not a cutoff.
             if "_args." in line or "args." in line:
                 continue
-            if pattern.search(line):
+            if any(p.search(line) for p in patterns):
                 offenders.append(f"{script.name}:{number}: {stripped}")
 
     assert not offenders, (
-        "These lines compare a timepoint against a literal, which ignores "
-        "the window in force. Take the timepoints from "
-        "utils.config.narrowed_timepoints, or make the boundary a flag:\n  "
+        "These lines pin a timepoint range to a literal, by comparison or "
+        "by stride, which ignores the window in force. Take the timepoints "
+        "from utils.config.narrowed_timepoints, or make it a flag:\n  "
         + "\n  ".join(offenders)
     )
 

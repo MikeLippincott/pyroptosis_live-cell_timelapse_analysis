@@ -9,6 +9,34 @@ hours, a lead of 6.7 hours.** The early window of timepoints below 100 is
 the first 16.7 hours of a 48-hour run, and module 1's proposed clean window
 of timepoints 1 to 69 is the first 11.5 hours.
 
+
+## The forced two-way call is not trustworthy, and says so
+
+`held_out_specification_check.py` trains on pyroptosis and apoptosis only,
+with no control class, and asks what it calls the held-out compounds. The
+answer at a reportable time step contains a result that is biologically
+backwards:
+
+| Compound | HCI call | agreement |
+| --- | --- | --- |
+| UM5856 10 | apoptosis | 100% |
+| **UM5856 10 + MCC950 10** | **pyroptosis** | **100%** |
+| UM5856 3 | pyroptosis | 100% |
+
+MCC950 inhibits NLRP3, so adding it should move a call **away** from
+pyroptosis, not toward it. The model does the opposite with complete
+confidence, and it also flips between 3 and 10 micromolar UM5856.
+
+This is what a forced two-way call looks like when neither class fits: a
+quiet well has nowhere to go, so it lands in a bucket at high confidence
+and the confidence means nothing. **Leave-one-well-out agreement measures
+how stable a call is, not whether it is right**, and these three rows are
+the clearest demonstration of that distinction in the repository. The
+three-class call remains the one reported.
+
+SYTOX is worse on the same test: it calls UM5856 3 + MCC950 pyroptosis at
+58% agreement, which the script flags UNSTABLE.
+
 ## Purpose
 
 SYTOX reports only that a membrane broke. It cannot say HOW a cell died. If

@@ -29,10 +29,11 @@ import numpy as np, pandas as pd
 ROOT = Path("/home/lippincm/4TB_A/pyroptosis_live-cell_timelapse_analysis")
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT/"4.predicting_cell_death_mode"/"scripts"))
 from train_death_mode import build_model, held_out_stability, predict_held_out
-from utils.config import load_config
+from utils.config import load_config, narrowed_timepoints
 from utils.data_loading import (TREATMENT_COLUMNS, aggregate_fovs, drop_degenerate_features,
     feature_columns, feature_sets, list_columns, load_profiles)
 from utils.labels import add_treatment_columns
+from utils.results import write_results
 
 config = load_config()
 cols = list_columns(config, "normalized"); feats = feature_columns(cols)
@@ -40,7 +41,18 @@ meta = [c for c in TREATMENT_COLUMNS if c in cols]
 f = add_treatment_columns(load_profiles(config, profile="normalized", columns=feats+meta, apply_window=True))
 f, feats = drop_degenerate_features(f, feats)
 wl = add_treatment_columns(aggregate_fovs(f, feats))
-times = sorted(wl.Metadata_Time.unique())[::24]
+import argparse, pandas as pd
+_ap = argparse.ArgumentParser(description=__doc__)
+_ap.add_argument("--max-timepoint", type=int, default=None,
+                 help="Narrow to this timepoint; the configured window still "
+                      "applies and bounds it. Default is the window.")
+_ap.add_argument("--time-step", type=int, default=8,
+                 help="Every Nth timepoint. This was a hardcoded 24, which is "
+                      "above the audit's smoke threshold, so the script's own "
+                      "default produced a run too coarse to report.")
+_args = _ap.parse_args()
+times = narrowed_timepoints(config.window, wl.Metadata_Time.unique(),
+                            _args.max_timepoint, _args.time_step)
 wl = wl.loc[wl.Metadata_Time.isin(times)]
 sets = feature_sets(config, feats)
 
@@ -48,11 +60,27 @@ lab2 = wl.loc[wl["Metadata_death_mode"].isin(["pyroptosis","apoptosis"])]
 held  = wl.loc[wl["Metadata_death_mode"].isna()]
 print(f"trained on {lab2.Metadata_Well.nunique()} wells (pyroptosis + apoptosis only)")
 print("Forced 2-way call: no control class to retreat to.\n")
+_rows = []
 for name in ["hci","single_marker"]:
     st = held_out_stability(lab2, held, sets[name], "Metadata_death_mode", 0)
+    for _t, _r in st.iterrows():
+        _rows.append({"feature_set": name, "compound": str(_t),
+                      "call": _r["call"], "agreement": float(_r["agreement"]),
+                      "p_min": float(_r["p_min"]), "p_max": float(_r["p_max"]),
+                      "classes": "pyroptosis_vs_apoptosis"})
     print(f"=== {name} ===")
     print(f"  {'compound':<24}{'call':<12}{'agree':>7}{'p range':>14}")
     for t,r in st.iterrows():
         flag = "" if r['agreement']>=0.9 else "  UNSTABLE"
         print(f"  {t:<24}{r['call']:<12}{r['agreement']:>6.0%}  {r['p_min']:.2f}-{r['p_max']:.2f}{flag}")
     print()
+
+_out = write_results(
+    pd.DataFrame(_rows),
+    ROOT / "4.predicting_cell_death_mode" / "results" / "held_out_specification.parquet",
+    config.window,
+    {"max_timepoint": _args.max_timepoint, "time_step": _args.time_step,
+     "n_timepoints": len(times), "classes": "pyroptosis_vs_apoptosis",
+     "profile": "normalized"},
+)
+print(f"Wrote {_out.relative_to(ROOT)}")
