@@ -612,6 +612,25 @@ running the whole thing end to end would have shown it: every individual
 script was correct, and the audit was correct, and the wiring between them
 was not.
 
+### Six scripts would have clobbered their own results if imported
+
+The experiment that corrected the bias claim imported
+`two_class_death_mode` to reuse its data. That module does all its work at
+module level, writing its results file as it goes, so the import silently
+replaced a real 25-timepoint run with a 6-timepoint smoke run. The audit
+caught it, but only afterwards.
+
+Six scripts in module 4 have that shape. Each now **refuses the import**
+with a message saying why, and a test keeps them that way: any script
+calling `write_results` outside a function must carry the guard.
+
+A related hazard has no guard yet and is worth knowing about. These
+scripts always write to the same path, so an exploratory run at smoke
+settings destroys the published result. That happened twice today, in both
+cases while verifying something else, and in both cases the audit reported
+it on the next check. `death_mode_over_time.py` takes `--output` for
+exactly this reason; the others do not yet.
+
 ### Where the drift was, and why
 
 Module 2 reproduces its README exactly: the per-treatment mAP table and

@@ -1941,3 +1941,49 @@ def test_the_specification_sweep_table_matches_its_file():
                 f"the sweep table states {row_label} {name} as {stated:+.3f} "
                 f"but the file gives {actual:+.3f}"
             )
+
+
+def test_scripts_that_write_on_import_refuse_to_be_imported():
+    """Importing one of these ran its analysis and overwrote its file.
+
+    measure_floor_noise.py imported two_class_death_mode to reuse its data.
+    That module does all its work at module level, writing its results
+    file as it goes, so the import silently replaced a real 25-timepoint
+    run with a 6-timepoint smoke run. The audit caught it, but only after
+    the fact.
+
+    Six scripts have that shape. Each now refuses the import rather than
+    doing it quietly, and this test keeps them that way: any script
+    calling write_results outside a function must carry the guard.
+    """
+    import ast
+
+    from utils.config import repo_root
+
+    unguarded = []
+    for script in sorted(repo_root().glob("*/scripts/*.py")):
+        source = script.read_text()
+        tree = ast.parse(source)
+
+        in_function = set()
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                for child in ast.walk(node):
+                    in_function.add(id(child))
+
+        writes_at_module_level = any(
+            isinstance(node, ast.Call)
+            and id(node) not in in_function
+            and getattr(node.func, "id", None) == "write_results"
+            for node in ast.walk(tree)
+        )
+        if not writes_at_module_level:
+            continue
+        if '__name__ != "__main__"' not in source:
+            unguarded.append(f"{script.parent.parent.name}/{script.name}")
+
+    assert not unguarded, (
+        "these scripts write their results file at module level, so "
+        "importing one runs its analysis and overwrites that file. Each "
+        "must refuse the import:\n  " + "\n  ".join(unguarded)
+    )

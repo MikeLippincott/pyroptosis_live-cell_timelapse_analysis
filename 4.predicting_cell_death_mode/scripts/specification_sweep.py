@@ -39,6 +39,19 @@ Read the ordering and the p-values, not the third decimal.
 Run:
     python 4.predicting_cell_death_mode/scripts/specification_sweep.py
 """
+
+# This script runs its analysis at module level, so importing it would run
+# that analysis AND overwrite its results file. That happened once:
+# measure_floor_noise.py imported two_class_death_mode for its data and
+# silently replaced two_class_death_mode.parquet with a smoke run. Refuse
+# the import rather than let it happen quietly again.
+if __name__ != "__main__":
+    raise ImportError(
+        "specification_sweep is a script, not a module: it runs its analysis and writes "
+        "its results file at import time. Import what you need from utils, "
+        "or run this script as a subprocess."
+    )
+
 import sys, itertools
 from pathlib import Path
 import numpy as np, pandas as pd
