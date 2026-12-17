@@ -402,6 +402,31 @@ That is the confound visible directly rather than inferred, and it is why
 the headline number is the GAIN above each feature set's own grouping floor
 rather than the raw accuracy. The gain is correctly near zero at timepoint 1.
 
+## A known gap in the infrastructure
+
+The nine cross-check scripts added while chasing the result down to a
+channel **print their findings rather than writing stamped parquet.** Three
+consequences, stated because they affect how much the numbers above can be
+trusted:
+
+- `check_results.py` cannot audit them, so nothing detects when a README
+  figure has gone stale against a changed window.
+- The numbers quoted in this file and in module 4's README are only as
+  current as the last run of `run_all.sh`.
+- They are reproducible, since `run_all.sh` now runs all nine, but only by
+  re-running and reading the output.
+
+Writing them through `utils.results.write_results` is the obvious next
+piece of infrastructure, and it is not done.
+
+Four of them were also **hardcoding a cutoff of 69 or 100 timepoints**,
+which silently ignored the window in force and defeated the point of
+carrying one tunable window in an intermediate file. They now go through
+`utils.config.narrowed_timepoints`, which bounds any narrowing by the
+configured window. The `--max-timepoint 69` defaults remain, because that
+is where the channel result separates from the crowding confound, but they
+can no longer reach outside the window.
+
 ## A limit of this plate's design
 
 Each treatment's replicate wells are adjacent: staurosporine is I2, J2, K2;

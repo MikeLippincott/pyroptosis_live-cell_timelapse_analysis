@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import datetime as _dt
 import os
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -232,3 +233,52 @@ def write_analysis_window(
         )
         yaml.safe_dump(payload, handle, default_flow_style=False, sort_keys=False)
     return path
+
+
+def narrowed_timepoints(
+    window: AnalysisWindow,
+    available: Iterable[int],
+    max_timepoint: int | None = None,
+    time_step: int = 1,
+) -> list[int]:
+    """The timepoints a script should score, honouring the configured window.
+
+    Scripts under module 4 were hardcoding a cutoff of 69 or 100, which
+    silently ignored the window in force. That defeats the point of carrying
+    one tunable window in an intermediate file: changing the file changed
+    nothing for those scripts. This is the one place that decision lives.
+
+    Args:
+        window: The analysis window in force.
+        available: Timepoints present in the data.
+        max_timepoint: Narrow further than the window, for a deliberate
+            alternative view. None uses the window's own end.
+        time_step: Keep every nth timepoint.
+
+    Returns:
+        The timepoints to score, ascending.
+
+    Raises:
+        ValueError: If time_step is below 1, or nothing survives.
+    """
+    if time_step < 1:
+        raise ValueError(f"time_step must be at least 1, got {time_step}")
+
+    end = window.end_timepoint
+    if max_timepoint is not None:
+        if max_timepoint < window.start_timepoint:
+            raise ValueError(
+                f"--max-timepoint {max_timepoint} is before the window's "
+                f"start of {window.start_timepoint}"
+            )
+        end = min(end, max_timepoint)
+
+    chosen = sorted(
+        t for t in set(available) if window.start_timepoint <= t <= end
+    )[::time_step]
+    if not chosen:
+        raise ValueError(
+            f"No timepoints between {window.start_timepoint} and {end}. "
+            "Check the window in config/analysis_window.yaml."
+        )
+    return chosen

@@ -57,7 +57,7 @@ from sklearn.metrics import balanced_accuracy_score
 from scipy import stats
 from train_death_mode import build_model
 from test_plate_position import shuffle_labels_by_block
-from utils.config import load_config
+from utils.config import load_config, narrowed_timepoints
 from utils.data_loading import (TREATMENT_COLUMNS, aggregate_fovs, drop_degenerate_features,
     feature_columns, list_columns, load_profiles)
 from utils.labels import add_treatment_columns
@@ -82,8 +82,18 @@ def score(fr, fl):
     return float(balanced_accuracy_score(y,p))
 
 lab = wl.loc[wl["Metadata_death_mode"].isin(["pyroptosis","control"])]
-times=[t for t in sorted(lab.Metadata_Time.unique()) if t<=69][::4]
-print(f"pyroptosis vs control, clean window 1-69, {len(times)} timepoints\n")
+import argparse
+_ap = argparse.ArgumentParser(description=__doc__)
+_ap.add_argument("--max-timepoint", type=int, default=69,
+                 help="Narrow to this timepoint. The default of 69 is "
+                      "module 1's proposed clean window; the configured "
+                      "window still applies and bounds it.")
+_ap.add_argument("--time-step", type=int, default=4)
+_args = _ap.parse_args()
+times = narrowed_timepoints(config.window, lab.Metadata_Time.unique(),
+                            _args.max_timepoint, _args.time_step)
+print(f"pyroptosis vs control | window {config.window.label()}")
+print(f"narrowed to <={_args.max_timepoint}, {len(times)} timepoints\n")
 print(f"  {'family':<22}{'n':>5}{'acc':>8}{'floor':>8}{'gain':>8}{'>0 at':>7}{'p':>8}")
 for name, fl in FAMILIES.items():
     g=[];accs=[]

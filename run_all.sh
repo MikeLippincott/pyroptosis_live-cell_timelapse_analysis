@@ -14,6 +14,10 @@ set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
+# The cross-checks refit per timepoint, so they take the coarse step under
+# --quick and a finer one otherwise.
+CHECK_STEP=4
+
 PYTHON=".venv/bin/python"
 if [ ! -x "$PYTHON" ]; then
     echo "No virtual environment found. Run: uv sync" >&2
@@ -31,6 +35,7 @@ QUICK=0
 if [ "${1:-}" = "--quick" ]; then
     QUICK=1
     TIME_STEP=48
+    CHECK_STEP=16
     NULL_REPEATS=5
     MAP_NULL=50
     echo "=============================================="
@@ -114,6 +119,30 @@ echo
 echo "=============================================="
 echo " Audit: do the results match the window?"
 echo "=============================================="
+
+# The checks added while chasing the result down to a channel. These PRINT
+# their findings rather than writing stamped parquet, so check_results.py
+# cannot audit them and the READMEs quoting their numbers are only as
+# current as the last run of this script. Writing them as stamped results is
+# the obvious next piece of infrastructure.
+#
+# Each honours the configured window; the --max-timepoint defaults narrow
+# further to module 1's proposed clean window, which is where the channel
+# result separates from the crowding confound.
+echo
+echo "--- cross-checks on the death-mode result ---"
+"$PYTHON" -W ignore 4.predicting_cell_death_mode/scripts/per_class_recall.py \
+    --time-step "$CHECK_STEP"
+"$PYTHON" -W ignore 4.predicting_cell_death_mode/scripts/specification_sweep.py
+"$PYTHON" -W ignore 4.predicting_cell_death_mode/scripts/channel_contribution.py \
+    --time-step "$CHECK_STEP"
+"$PYTHON" -W ignore 4.predicting_cell_death_mode/scripts/intensity_across_channels.py \
+    --time-step "$CHECK_STEP"
+"$PYTHON" -W ignore 4.predicting_cell_death_mode/scripts/feature_family_contribution.py \
+    --time-step "$CHECK_STEP"
+"$PYTHON" -W ignore 4.predicting_cell_death_mode/scripts/intensity_direction.py
+"$PYTHON" -W ignore 3.compare_sytox_to_CL/scripts/reconcile_with_module4.py
+
 "$PYTHON" check_results.py
 
 echo
