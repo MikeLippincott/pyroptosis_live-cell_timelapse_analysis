@@ -1806,20 +1806,40 @@ def test_module_2_tables_match_their_file():
         .groupby("Metadata_treatment")["mean_average_precision"]
         .mean()
     )
-    for treatment, column in (
-        ("UM5856_3+MCC950_10", "UM5856 3 + MCC950"),
-        ("DMSO", "DMSO"),
-        ("Nigericin_3+LPS_1", "Nigericin 3 + LPS"),
-    ):
-        row = re.search(
-            rf"^\| \*?\*?{re.escape(column)}\*?\*? \| \*?\*?([\d.]+)\*?\*? \|",
-            readme,
-            re.MULTILINE,
+    # Every row of the table, read FROM the table. This used to be a list
+    # of three treatments against a table of eight, and the five it left
+    # out included both nigericin arms and staurosporine, which is to say
+    # the active conditions the section's argument turns on. A list is how
+    # that happens: it is written once against the table of the day and
+    # never grows with it. Deriving the rows removes the failure mode, and
+    # a row added to the table is checked without anyone remembering to.
+    def normalise(name):
+        return re.sub(r"[^a-z0-9]", "", name.lower())
+
+    start = readme.find("| Treatment | mAP | quiet? |")
+    assert start != -1, "module 2's README no longer carries the mAP table"
+    section = readme[start : start + 700]
+    rows = re.findall(
+        r"^\| \*{0,2}([A-Za-z][^|*]*?)\*{0,2} \| \*{0,2}([\d.]+)\*{0,2} \|",
+        section,
+        re.MULTILINE,
+    )
+    assert len(rows) >= 8, (
+        f"module 2's mAP table yielded {len(rows)} rows, expected at least "
+        "8; the row format may have changed"
+    )
+    available = {normalise(t): t for t in per_treatment.index}
+    for column, stated in rows:
+        key = normalise(column)
+        matches = [v for k, v in available.items() if k.startswith(key)]
+        assert len(matches) == 1, (
+            f"module 2's table names '{column.strip()}', which matches "
+            f"{len(matches)} treatments in the results file: {matches}"
         )
-        assert row, f"module 2's table has no {column} row"
-        assert abs(float(row.group(1)) - per_treatment[treatment]) < 0.002, (
-            f"module 2 states {column} at {row.group(1)} but the file gives "
-            f"{per_treatment[treatment]:.3f}"
+        actual = per_treatment[matches[0]]
+        assert abs(float(stated) - actual) < 0.002, (
+            f"module 2 states {column.strip()} at {stated} but the file "
+            f"gives {actual:.3f}"
         )
 
     # The paired early/late advantage.
