@@ -2450,3 +2450,47 @@ def test_a_script_whose_numbers_are_quoted_writes_them_down():
         "module's README quotes signed effect sizes, so nothing can check "
         "those numbers against a source:\n  " + "\n  ".join(offenders)
     )
+
+
+def test_the_audit_globs_every_format_that_results_are_written_in():
+    """A results file in a format the audit ignores is unchecked.
+
+    The audit globbed parquet and png. Module 4's headline accuracies and
+    module 1's photobleaching fits were JSON, so neither was ever read,
+    and one of them carried no window stamp at all. The two most-quoted
+    result sets here were the only unaudited ones.
+
+    Rather than fix those two and wait for the next format, this compares
+    what exists on disk against what the audit looks for. A csv, a txt or
+    an svg appearing under results/ or figures/ fails here until the audit
+    learns to read it or the test records why it need not.
+    """
+    import re
+
+    from utils.config import repo_root
+
+    root = repo_root()
+    audit = (root / "check_results.py").read_text()
+    globbed = {
+        match.rsplit(".", 1)[-1]
+        for match in re.findall(r'glob\("([^"]+)"\)', audit)
+        if "." in match
+    }
+
+    on_disk = {
+        path.suffix.lstrip(".")
+        for folder in ("results", "figures")
+        for path in root.glob(f"*/{folder}/*")
+        if path.is_file() and path.suffix
+    }
+
+    # Formats that are inputs or scratch rather than results.
+    not_results: set[str] = set()
+
+    unchecked = on_disk - globbed - not_results
+    assert not unchecked, (
+        "these formats exist under results/ or figures/ and the audit "
+        f"never looks at them: {sorted(unchecked)}. Either teach "
+        "check_results.py to read them, or record here why they are not "
+        "results."
+    )
