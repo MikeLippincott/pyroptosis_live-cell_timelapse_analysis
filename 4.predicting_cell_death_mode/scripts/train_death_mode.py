@@ -41,7 +41,7 @@ from sklearn.preprocessing import StandardScaler
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from utils.results import describe_path  # noqa: E402
+from utils.results import describe_path, write_json_results  # noqa: E402
 from utils.config import load_config, repo_root  # noqa: E402
 from utils.models import build_model  # noqa: E402
 from utils.data_loading import (  # noqa: E402
@@ -563,8 +563,21 @@ def main(argv: list[str] | None = None) -> int:
     results_dir = repo_root() / "4.predicting_cell_death_mode" / "results"
     results_dir.mkdir(parents=True, exist_ok=True)
     out_path = results_dir / "death_mode_results.json"
-    with out_path.open("w", encoding="utf-8") as handle:
-        json.dump(summary, handle, indent=2)
+    # Stamped like every parquet here: this file carries the module's
+    # headline accuracies and used to record nothing about the window it
+    # ran under, so nothing could tell a current result from a stale one.
+    write_json_results(
+        summary,
+        out_path,
+        config.window,
+        settings={
+            "time_step": args.time_step,
+            "null_repeats": args.null_repeats,
+            "match_feature_count": args.match_feature_count,
+            "profile": args.profile,
+            "seed": args.seed,
+        },
+    )
     print(f"\nWrote {describe_path(out_path)}")
 
     print("\nBalanced accuracy by feature set (per well)")

@@ -31,7 +31,7 @@ import pandas as pd
 # Make the repository root importable when run as a script.
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from utils.results import describe_path  # noqa: E402
+from utils.results import describe_path, write_json_results  # noqa: E402
 from utils.config import load_config, repo_root, write_analysis_window  # noqa: E402
 from utils.data_loading import (  # noqa: E402
     ALL_CHANNELS,
@@ -501,19 +501,24 @@ def main(argv: list[str] | None = None) -> int:
     results_dir = repo_root() / "1.assess_photobleaching_and_clean" / "results"
     results_dir.mkdir(parents=True, exist_ok=True)
     results_path = results_dir / "photobleaching_summary.json"
-    with results_path.open("w", encoding="utf-8") as handle:
-        json.dump(
-            {
-                "profile": args.profile,
-                "n_timepoints": n_timepoints,
-                "control_wells": control_wells,
-                "photobleaching": [asdict(decay) for decay in decays],
-                "phototoxicity": phototoxicity,
-                "recommended_window": {"start": start, "end": end, "reason": reason},
-            },
-            handle,
-            indent=2,
-        )
+    # Stamped like every parquet here. This file records a RECOMMENDED
+    # window, which is not the same as the window it ran under: the
+    # recommendation is its output, and the stamp says what it saw. This
+    # script reads the whole timelapse on purpose, so the two differ by
+    # design and the stamp is what makes that legible.
+    write_json_results(
+        {
+            "profile": args.profile,
+            "n_timepoints": n_timepoints,
+            "control_wells": control_wells,
+            "photobleaching": [asdict(decay) for decay in decays],
+            "phototoxicity": phototoxicity,
+            "recommended_window": {"start": start, "end": end, "reason": reason},
+        },
+        results_path,
+        config.window,
+        settings={"profile": args.profile, "reads_whole_timelapse": True},
+    )
     print(f"\nWrote {describe_path(results_path)}")
 
     if args.write_window:

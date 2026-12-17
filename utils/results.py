@@ -269,3 +269,66 @@ def describe_path(path) -> str:
         except ValueError:
             continue
     return str(path)
+
+
+def write_json_results(
+    payload: dict,
+    out_path: Path,
+    window: AnalysisWindow,
+    settings: dict | None = None,
+) -> Path:
+    """Write a JSON results file that remembers its window and settings.
+
+    Args:
+        payload: The results themselves.
+        out_path: Where to write.
+        window: The analysis window the run used.
+        settings: The run settings, such as the time step.
+
+    Returns:
+        The path written.
+
+    The two most-quoted result sets in this repository, module 4's
+    headline accuracies and module 1's photobleaching fits, were JSON with
+    no record of the window they ran under, while twelve less important
+    parquet files carried a full stamp and were audited every run. A
+    reader had no way to tell whether the headline described the window in
+    force.
+    """
+    out_path = Path(out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    stamped = {
+        "_meta": {
+            "window_start": int(window.start_timepoint),
+            "window_end": int(window.end_timepoint),
+            "window_source": window.source,
+            "written_at": _dt.datetime.now().replace(microsecond=0).isoformat(),
+            "settings": settings or {},
+        },
+        **payload,
+    }
+    with out_path.open("w", encoding="utf-8") as handle:
+        json.dump(stamped, handle, indent=2)
+    return out_path
+
+
+def json_window(path: Path) -> tuple[int, int] | None:
+    """Return the window a JSON results file records, or None.
+
+    Args:
+        path: The JSON file.
+
+    Returns:
+        (start, end), or None when the file carries no stamp.
+    """
+    try:
+        with Path(path).open(encoding="utf-8") as handle:
+            meta = json.load(handle).get("_meta")
+    except (OSError, ValueError):
+        return None
+    if not isinstance(meta, dict):
+        return None
+    start, end = meta.get("window_start"), meta.get("window_end")
+    if start is None or end is None:
+        return None
+    return int(start), int(end)

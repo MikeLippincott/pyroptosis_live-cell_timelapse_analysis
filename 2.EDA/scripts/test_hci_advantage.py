@@ -31,7 +31,12 @@ from scipy import stats
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from utils.config import load_config, repo_root  # noqa: E402
-from utils.results import read_results  # noqa: E402
+from utils.results import (  # noqa: E402
+    describe_path,
+    read_results,
+    resolve_output,
+    write_results,
+)
 
 CONTROL_TREATMENT = "DMSO"
 
@@ -62,8 +67,22 @@ def paired_advantage_test(advantage: pd.Series) -> dict[str, float]:
     return result
 
 
-def report(name: str, stats_dict: dict[str, float]) -> None:
-    """Print one test result."""
+def report(
+    name: str,
+    stats_dict: dict[str, float],
+    collected: list[dict] | None = None,
+) -> None:
+    """Print one test result, and keep it when a list is given.
+
+    Args:
+        name: What was compared.
+        stats_dict: The paired-test output.
+        collected: Appended to, so the numbers this script prints can also
+            be written to a stamped file. They are quoted in two READMEs,
+            and until now nothing could check them against their source.
+    """
+    if collected is not None:
+        collected.append({"comparison": name, **stats_dict})
     print(
         f"  {name:<22}"
         f"n={stats_dict['n_pairs']:>5.0f}  "
@@ -77,6 +96,15 @@ def report(name: str, stats_dict: dict[str, float]) -> None:
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse the command line arguments."""
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--output",
+        default=None,
+        help=(
+            "Where to write the results. Use it to keep an exploratory "
+            "run from overwriting the published file. Default is the "
+            "canonical path."
+        ),
+    )
     parser.add_argument(
         "--split-timepoint",
         type=int,
@@ -120,11 +148,20 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Treated conditions only; split at timepoint {args.split_timepoint}\n")
 
     print("Every treatment x timepoint pair")
-    report("all timepoints", paired_advantage_test(treated["advantage"]))
+    rows: list[dict] = []
+    report("all timepoints", paired_advantage_test(treated["advantage"]), rows)
     early = treated.loc[treated["Metadata_Time"] < args.split_timepoint]
     late = treated.loc[treated["Metadata_Time"] >= args.split_timepoint]
-    report(f"early (<{args.split_timepoint})", paired_advantage_test(early["advantage"]))
-    report(f"late (>={args.split_timepoint})", paired_advantage_test(late["advantage"]))
+    report(
+        f"early (<{args.split_timepoint})",
+        paired_advantage_test(early["advantage"]),
+        rows,
+    )
+    report(
+        f"late (>={args.split_timepoint})",
+        paired_advantage_test(late["advantage"]),
+        rows,
+    )
 
     # Per treatment, averaged over the early window. This unit is the more
     # honest one: timepoints within a treatment are not independent.
@@ -134,13 +171,27 @@ def main(argv: list[str] | None = None) -> int:
     )
     for treatment, value in per_treatment.items():
         print(f"  {treatment:<22}{value:+.3f}")
-    report("per-treatment means", paired_advantage_test(per_treatment))
+    report("per-treatment means", paired_advantage_test(per_treatment), rows)
 
     print(
         "\nCaution: replicate wells of a treatment are adjacent on the plate, "
         "so absolute mAP is inflated by plate position. The HCI-vs-SYTOX "
         "difference is unaffected: both see the same wells."
     )
+    out_path = resolve_output(
+        args.output,
+        Path(__file__).resolve().parents[1] / "results" / "hci_advantage.parquet",
+    )
+    write_results(
+        pd.DataFrame(rows),
+        out_path,
+        config.window,
+        settings={
+            "split_timepoint": args.split_timepoint,
+            "profile": args.profile if hasattr(args, "profile") else "normalized",
+        },
+    )
+    print(f"\nWrote {describe_path(out_path)}")
     return 0
 
 

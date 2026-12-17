@@ -2355,3 +2355,88 @@ def test_every_escape_from_the_shared_window_is_deliberate():
         "these opt-outs have no comment saying why, so the next reader "
         f"cannot tell whether they are deliberate: {undocumented}"
     )
+
+
+def test_the_hci_advantage_table_matches_its_file():
+    """Module 2's headline numbers now have a file behind them.
+
+    +0.086 and p = 3.6e-05 appear in two READMEs and came from a script
+    that printed them and wrote nothing. Nothing audited them, and no test
+    could compare them against a source, so a changed window would have
+    left them stale with no way to notice.
+    """
+    import re
+
+    from utils.config import repo_root
+    from utils.results import read_results
+
+    frame = read_results(
+        repo_root() / "2.EDA" / "results" / "hci_advantage.parquet"
+    )
+    by_name = {row["comparison"]: row for _, row in frame.iterrows()}
+
+    early = next(v for k, v in by_name.items() if k.startswith("early"))
+    late = next(v for k, v in by_name.items() if k.startswith("late"))
+    per_treatment = by_name["per-treatment means"]
+
+    readme = (repo_root() / "2.EDA" / "README.md").read_text()
+    row = re.search(
+        r"\|\s*early, tp < 100\s*\|\s*\+?([\d.]+)\s*\|\s*([\d.e-]+)\s*\|\s*([\d.]+)\s*\|",
+        readme,
+    )
+    assert row, "module 2's README no longer carries the early-window row"
+
+    stated_mean, stated_p, stated_per_treatment = (float(g) for g in row.groups())
+    assert abs(stated_mean - early["mean_advantage"]) < 0.001, (
+        f"README says mean {stated_mean}, file says {early['mean_advantage']:.4f}"
+    )
+    assert abs(stated_p - early["p_value"]) < 1e-5, (
+        f"README says p {stated_p}, file says {early['p_value']:.2g}"
+    )
+    assert abs(stated_per_treatment - per_treatment["p_value"]) < 0.001, (
+        f"README says per-treatment p {stated_per_treatment}, "
+        f"file says {per_treatment['p_value']:.4f}"
+    )
+
+    late_row = re.search(r"\|\s*late, tp >= 100\s*\|\s*\+?([\d.]+)\s*\|", readme)
+    assert late_row and abs(float(late_row.group(1)) - late["mean_advantage"]) < 0.001, (
+        f"README's late mean disagrees with {late['mean_advantage']:.4f}"
+    )
+
+
+def test_a_script_whose_numbers_are_quoted_writes_them_down():
+    """A number in a README needs a file behind it, not just a print.
+
+    test_hci_advantage.py printed module 2's headline advantage, +0.086 at
+    p = 3.6e-05, and wrote nothing. Those figures sat in two READMEs with
+    no file to check them against, so the pinning tests could not cover
+    them and the audit could not see them. It writes a stamped file now.
+
+    The rule here is narrower than "every script must write": a script
+    that run_all.sh runs, in a module whose README quotes a signed effect
+    size, has to produce something the audit can read.
+    """
+    import re
+
+    from utils.config import repo_root
+
+    pipeline = (repo_root() / "run_all.sh").read_text()
+    offenders = []
+    for script in sorted(repo_root().glob("*/scripts/*.py")):
+        if script.name not in pipeline:
+            continue
+        source = script.read_text()
+        if "write_results(" in source or "savefig" in source:
+            continue
+        readme = script.parent.parent / "README.md"
+        if not readme.is_file():
+            continue
+        # A signed effect size, the shape of a quoted result.
+        if re.search(r"\|\s*[+-]0\.\d{3}\s*\|", readme.read_text()):
+            offenders.append(f"{script.parent.parent.name}/{script.name}")
+
+    assert not offenders, (
+        "these scripts run in the pipeline and write nothing, while their "
+        "module's README quotes signed effect sizes, so nothing can check "
+        "those numbers against a source:\n  " + "\n  ".join(offenders)
+    )

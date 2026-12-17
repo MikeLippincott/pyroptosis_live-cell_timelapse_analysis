@@ -140,6 +140,41 @@ def describe(path: Path, wanted: tuple[int, int]) -> tuple[str, list[str]]:
     return ("stale" if problems else "ok"), problems
 
 
+def find_json_results() -> list[Path]:
+    """Return every JSON results file in the repository, sorted."""
+    return sorted(repo_root().glob("*/results/*.json"))
+
+
+def describe_json(path: Path, wanted: tuple[int, int]) -> tuple[str, list[str]]:
+    """Check one JSON results file against the window in force.
+
+    Args:
+        path: The JSON file.
+        wanted: The inclusive window in force.
+
+    Returns:
+        (status, problems).
+
+    These carry the two most-quoted result sets here, module 4's headline
+    accuracies and module 1's photobleaching fits, and went unaudited
+    while twelve lesser parquet files were checked every run. Module 4's
+    recorded no window at all.
+    """
+    from utils.results import json_window
+
+    found = json_window(path)
+    if found is None:
+        return "OLD", ["no window stamp, so it cannot be checked; re-run its module"]
+
+    problems = []
+    if found != wanted:
+        problems.append(
+            f"computed over timepoints {found[0]}-{found[1]}, "
+            f"but {wanted[0]}-{wanted[1]} is in force"
+        )
+    return ("stale" if problems else "ok"), problems
+
+
 def find_figures() -> list[Path]:
     """Return every figure in the repository, sorted."""
     return sorted(repo_root().glob("*/figures/*.png"))
@@ -225,6 +260,18 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  {marker} {path.relative_to(repo_root())}")
         for problem in problems:
             print(f"         {problem}")
+
+    json_results = find_json_results()
+    if json_results:
+        print("\nJSON results")
+        for path in json_results:
+            status, problems = describe_json(path, wanted)
+            if status in {"stale", "OLD"} and worst == "ok":
+                worst = "stale" if status == "stale" else "unstamped"
+            marker = {"ok": "ok   ", "stale": "STALE", "OLD": "OLD  "}[status]
+            print(f"  {marker} {path.relative_to(repo_root())}")
+            for problem in problems:
+                print(f"         {problem}")
 
     figures = find_figures()
     if figures:
