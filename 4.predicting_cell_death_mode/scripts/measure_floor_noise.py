@@ -25,9 +25,6 @@ sys.path.insert(0, str(ROOT / "4.predicting_cell_death_mode" / "scripts"))
 # importing it here overwrote two_class_death_mode.parquet with whatever
 # arguments leaked through. The audit caught it; the fix is not to import
 # a script that does work on import.
-from sklearn.metrics import balanced_accuracy_score  # noqa: E402
-from sklearn.model_selection import LeaveOneGroupOut  # noqa: E402
-
 from test_plate_position import shuffle_labels_by_block  # noqa: E402
 from train_death_mode import build_model  # noqa: E402
 from utils.config import load_config, narrowed_timepoints  # noqa: E402
@@ -41,19 +38,12 @@ from utils.data_loading import (  # noqa: E402
     load_profiles,
 )
 from utils.labels import add_treatment_columns  # noqa: E402
+from utils.metrics import leave_one_well_out_score  # noqa: E402
 
 
 def score(frame, features):
-    """Leave-one-well-out balanced accuracy, as module 4 measures it."""
-    splitter = LeaveOneGroupOut()
-    truth, predicted = [], []
-    groups = frame["Metadata_Well"]
-    for train, test in splitter.split(frame[features], frame["Metadata_death_mode"], groups):
-        model = build_model()
-        model.fit(frame[features].iloc[train], frame["Metadata_death_mode"].iloc[train])
-        predicted.extend(model.predict(frame[features].iloc[test]))
-        truth.extend(frame["Metadata_death_mode"].iloc[test])
-    return float(balanced_accuracy_score(truth, predicted))
+    """Leave-one-well-out balanced accuracy, shared with module 4."""
+    return leave_one_well_out_score(frame, features, build_model, 0)
 
 _ap = argparse.ArgumentParser(description=__doc__)
 _ap.add_argument("--max-timepoint", type=int, default=99,

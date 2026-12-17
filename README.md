@@ -624,6 +624,16 @@ Six scripts in module 4 have that shape. Each now **refuses the import**
 with a message saying why, and a test keeps them that way: any script
 calling `write_results` outside a function must carry the guard.
 
+Rewriting that experiment to stop importing the script introduced a
+second bug immediately: it re-typed module 4's leave-one-well-out scorer
+rather than sharing it, dropped the seed argument `build_model` requires,
+and failed at the first call. The scorer now lives in
+`utils.leave_one_well_out_score` and both the experiment and its test use
+it. **A scorer copied between scripts is a scorer that drifts between
+them**, which matters more than the duplication: two scripts reporting the
+same quantity have to compute it the same way. `two_class_death_mode.py`
+still carries its own copy, which is the next thing to remove.
+
 A related hazard has no guard yet and is worth knowing about. These
 scripts always write to the same path, so an exploratory run at smoke
 settings destroys the published result. That happened twice today, in both

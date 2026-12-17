@@ -202,3 +202,38 @@ def map_over_time(
     if skipped:
         print(f"  skipped {len(skipped)} timepoint(s) with too few replicates")
     return pd.concat(results, ignore_index=True)
+
+
+def leave_one_well_out_score(frame, features, model_factory, seed=0):
+    """Balanced accuracy under leave-one-well-out cross-validation.
+
+    Args:
+        frame: Well-level rows with Metadata_death_mode and Metadata_Well.
+        features: The feature columns to use.
+        model_factory: Callable taking a seed and returning an estimator.
+        seed: Passed to model_factory.
+
+    Returns:
+        The balanced accuracy.
+
+    This exists because measure_floor_noise.py re-typed the scorer rather
+    than sharing it, dropped the seed argument that model_factory requires,
+    and failed at the first call. A scorer copied between scripts is a
+    scorer that drifts between them, which matters more here than the
+    duplication: two scripts reporting the same quantity must compute it
+    the same way.
+    """
+    import numpy as np
+    from sklearn.metrics import balanced_accuracy_score
+    from sklearn.model_selection import LeaveOneGroupOut
+
+    values = frame[features].to_numpy(float)
+    labels = frame["Metadata_death_mode"].to_numpy()
+    wells = frame["Metadata_Well"].to_numpy()
+
+    predicted = np.empty_like(labels)
+    for train, test in LeaveOneGroupOut().split(values, labels, wells):
+        model = model_factory(seed)
+        model.fit(values[train], labels[train])
+        predicted[test] = model.predict(values[test])
+    return float(balanced_accuracy_score(labels, predicted))

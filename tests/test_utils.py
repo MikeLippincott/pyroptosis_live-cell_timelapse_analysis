@@ -1987,3 +1987,59 @@ def test_scripts_that_write_on_import_refuse_to_be_imported():
         "importing one runs its analysis and overwrites that file. Each "
         "must refuse the import:\n  " + "\n  ".join(unguarded)
     )
+
+
+def test_the_shared_scorer_matches_the_one_module_4_uses():
+    """A scorer copied between scripts drifts between them.
+
+    measure_floor_noise.py re-typed module 4's leave-one-well-out scorer
+    instead of sharing it, dropped the seed argument build_model requires,
+    and failed at the first call. The shared version lives in utils now.
+
+    This checks it against a hand-computed case rather than against the
+    copy it replaced, so the test does not inherit whatever the copy got
+    wrong.
+    """
+    import numpy as np
+    import pandas as pd
+
+    from utils.metrics import leave_one_well_out_score
+
+    # Two wells per class, one feature that separates them perfectly.
+    frame = pd.DataFrame(
+        {
+            "Metadata_Well": ["A1", "A1", "B1", "B1", "C1", "C1", "D1", "D1"],
+            "Metadata_death_mode": ["x", "x", "x", "x", "y", "y", "y", "y"],
+            "signal": [0.0, 0.1, 0.05, 0.0, 5.0, 5.1, 4.9, 5.0],
+        }
+    )
+
+    class _Threshold:
+        def __init__(self, seed):
+            self.seed = seed
+
+        def fit(self, values, labels):
+            self.split = float(np.mean(values))
+            order = sorted(set(labels))
+            self.low, self.high = order[0], order[-1]
+            return self
+
+        def predict(self, values):
+            return np.array(
+                [self.high if v[0] > self.split else self.low for v in values]
+            )
+
+    score = leave_one_well_out_score(frame, ["signal"], _Threshold, 0)
+    assert score == 1.0, f"a perfectly separable case should score 1.0, got {score}"
+
+    # The seed must reach the factory, which is the bug that prompted this.
+    seen = []
+
+    def _recording(seed):
+        seen.append(seed)
+        return _Threshold(seed)
+
+    leave_one_well_out_score(frame, ["signal"], _recording, 7)
+    assert seen and set(seen) == {7}, (
+        f"the seed must be passed to the model factory, saw {set(seen)}"
+    )
