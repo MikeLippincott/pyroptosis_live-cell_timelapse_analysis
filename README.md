@@ -24,6 +24,16 @@ protocol is the stronger source, being what the microscope was told to do.
 
 `config/analysis_config.yaml` now carries `minutes_per_timepoint: 10` with
 `minutes_per_timepoint_is_confirmed: true` and the file it came from.
+`config.hours(n)` and `config.time_label(n)` convert, and **both return
+nothing unless the confirmed flag is set**, so an unconfirmed guess can
+never become an axis label or a claim in hours.
+
+Writing the test for that gate found that `Config` already had a SECOND
+`minutes_per_timepoint` property, defined later in the class and so
+overriding the gated one, which returned the raw value with no check. Had
+anyone filled the old null slot in from the upstream README, every timing
+claim would have silently acquired the wrong unit. The ungated duplicate is
+removed.
 
 ### Every timing claim in this file, in real time
 

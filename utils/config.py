@@ -96,6 +96,50 @@ class Config:
 
     # -- raw access -----------------------------------------------------
 
+    # -- real time ------------------------------------------------------
+
+    @property
+    def minutes_per_timepoint(self) -> float | None:
+        """Minutes between frames, or None when it is not confirmed.
+
+        Returns None unless the config sets
+        minutes_per_timepoint_is_confirmed, so an unconfirmed guess can
+        never silently become an axis label or a claim in hours. The value
+        comes from the microscope's acquisition protocol; see the comment
+        in config/analysis_config.yaml.
+        """
+        if not self.get("time", "minutes_per_timepoint_is_confirmed", default=False):
+            return None
+        value = self.get("time", "minutes_per_timepoint")
+        return None if value is None else float(value)
+
+    def hours(self, timepoints: float) -> float | None:
+        """Convert a count of timepoints to hours, or None if unconfirmed.
+
+        Args:
+            timepoints: How many frames.
+
+        Returns:
+            The elapsed hours, or None when the interval is not confirmed.
+        """
+        minutes = self.minutes_per_timepoint
+        return None if minutes is None else timepoints * minutes / 60.0
+
+    def time_label(self, timepoints: float) -> str:
+        """Describe a timepoint count, adding hours when they are known.
+
+        Args:
+            timepoints: How many frames.
+
+        Returns:
+            Something like "tp 69 (11.5 h)", or "tp 69" when the interval
+            is not confirmed.
+        """
+        elapsed = self.hours(timepoints)
+        if elapsed is None:
+            return f"tp {timepoints:g}"
+        return f"tp {timepoints:g} ({elapsed:.1f} h)"
+
     def get(self, *keys: str, default: Any = None) -> Any:
         """Return a nested config value, or default when any key is missing."""
         node: Any = self._raw
@@ -138,11 +182,6 @@ class Config:
         """Channels treated as the single-marker comparison, normally SYTOX."""
         return list(self.get("channels", "single_marker", default=["SYTOXGreen"]))
 
-    @property
-    def minutes_per_timepoint(self) -> float | None:
-        """Minutes between timepoints, or None while it is unconfirmed."""
-        value = self.get("time", "minutes_per_timepoint")
-        return None if value is None else float(value)
 
 
 def load_config(config_path: Path | None = None) -> Config:

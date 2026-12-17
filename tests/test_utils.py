@@ -1320,3 +1320,61 @@ def test_audit_flags_a_thinly_estimated_grouping_floor(tmp_path):
     assert any("inflates" in p for p in problems)
 
     assert audit.describe(written(15), wanted)[0] == "ok"
+
+
+def test_hours_are_withheld_until_the_interval_is_confirmed():
+    """An unconfirmed interval must never become an axis label.
+
+    The config carried a null minutes_per_timepoint for most of this
+    project's life, with a note saying the upstream README's figure
+    disagreed with the data. The risk through all of it was that someone
+    would fill the number in from the README and every timing claim would
+    silently acquire a wrong unit. So the accessor is gated on the
+    confirmed flag rather than on the value being present: a value without
+    the flag reads as unknown.
+    """
+    from utils.config import AnalysisWindow, Config
+
+    window = AnalysisWindow(1, 288, "test", "test")
+
+    confirmed = Config(
+        {"time": {"minutes_per_timepoint": 10,
+                  "minutes_per_timepoint_is_confirmed": True}},
+        window,
+    )
+    assert confirmed.minutes_per_timepoint == 10.0
+    assert confirmed.hours(288) == 48.0
+    assert confirmed.time_label(69) == "tp 69 (11.5 h)"
+
+    # A value present but NOT confirmed must read as unknown.
+    guessed = Config(
+        {"time": {"minutes_per_timepoint": 11,
+                  "minutes_per_timepoint_is_confirmed": False}},
+        window,
+    )
+    assert guessed.minutes_per_timepoint is None
+    assert guessed.hours(288) is None
+    assert guessed.time_label(69) == "tp 69"
+
+    # And so must a config with no time block at all.
+    silent = Config({}, window)
+    assert silent.minutes_per_timepoint is None
+    assert silent.time_label(69) == "tp 69"
+
+
+def test_the_repository_agrees_with_the_instrument():
+    """The live config must carry the value the protocol states.
+
+    If someone edits config/analysis_config.yaml to a different interval,
+    every hours figure in the READMEs becomes wrong at once. This pins it
+    to the instrument's own protocol file, quoted in that config's comment:
+    Interval="PT10M", Iteration="288".
+    """
+    from utils.config import load_config
+
+    config = load_config()
+    assert config.minutes_per_timepoint == 10.0, (
+        "The acquisition protocol states PT10M. Changing this invalidates "
+        "every timing claim in the READMEs; update them together."
+    )
+    assert config.hours(288) == 48.0
