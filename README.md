@@ -540,22 +540,39 @@ as the part that depends on the labels being correct.
 **The grouping floor is NOT the same for the two feature sets**, so the raw
 accuracies cannot be compared directly. Pooled over timepoints:
 
-| Feature set | Real | Grouping floor | Gain from correct labels |
+| Feature set | Real | Grouping floor | Gain from correct labels | p |
+| --- | --- | --- | --- | --- |
+| HCI | 0.909 | 0.800 | +0.109 | 0.143 |
+| SYTOX | 0.782 | 0.670 | +0.111 | 0.095 |
+
+Floors over 20 block shuffles at a time step of 8.
+
+HCI scores higher in absolute terms partly because HCI features make
+replicate wells resemble each other more, whatever the label means: its
+floor is 0.800 against SYTOX's 0.670. **So the raw accuracies cannot be
+compared directly**, and each gain above its own floor is the figure to
+read.
+
+#### This table changed three times as the floor was estimated better
+
+| Shuffles, step | HCI gain | SYTOX gain | gap |
 | --- | --- | --- | --- |
-| HCI | 0.847 | 0.724 | +0.123 |
-| SYTOX | 0.778 | 0.593 | **+0.185** |
+| few, 24 | +0.123 | **+0.185** | 0.062 |
+| 15, 24 | +0.137 | +0.162 | 0.025 |
+| **20, 8** | **+0.109** | **+0.111** | **0.002** |
 
-Regenerated at 15 shuffles by `test_plate_position.py`, which produces
-them, the same table reads:
+An earlier version of this README read the first row as SYTOX gaining MORE
+than HCI from the labels being correct, and drew a conclusion from it. **At
+a properly estimated floor the two are equal**, and the apparent SYTOX
+advantage was an artifact of a thin floor and a coarse time step. Both
+p-values are also non-significant, so pooled there is no difference to
+explain in either direction.
 
-| Feature set | Real | Grouping floor | Gain |
-| --- | --- | --- | --- |
-| HCI | 0.889 | 0.752 | +0.137 |
-| SYTOX | 0.778 | 0.616 | **+0.162** |
-
-**SYTOX still gains slightly more pooled, so the correction stands**, but
-the gap narrowed from 0.062 to 0.025. The script now writes a stamped
-`plate_position.parquet`, so the audit can see it.
+That is a cleaner result than either earlier version. Pooled, the two
+readouts gain the same amount from correct labels, because **the late
+window where SYTOX works well cancels the early window where it does
+not**. Splitting by timepoint is what makes the difference visible, which
+is why `death_mode_over_time.py` exists and why the claim rests there.
 
 #### Every permutation p in this repository, and its floor
 
@@ -592,12 +609,9 @@ p-value reads as a weak result rather than as an impossible test. The
 default is now 20, the minimum at which p < 0.05 is reachable, and the
 script prints a NOTE when the count is too low to reach it.
 
-HCI scores higher in absolute terms partly because HCI features make
-replicate wells resemble each other more, whatever the label means. Above
-its own floor, SYTOX gains MORE from the labels being correct. So the
-pooled comparison "HCI 0.847 beats SYTOX 0.778" does not survive this
-correction, and an earlier version of this README was wrong to claim the
-confound cancels in the difference.
+The pooled comparison "HCI beats SYTOX" therefore does not survive on raw
+accuracy, since the floors differ. On gain above each own floor the two are
+level pooled.
 
 Measured in the EARLY window on its own, where the claim actually rests,
 the correction reverses. Per timepoint before tp 100, gain above each
