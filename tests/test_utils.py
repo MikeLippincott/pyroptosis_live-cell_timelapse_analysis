@@ -2229,3 +2229,39 @@ def test_a_script_other_scripts_import_does_no_work_when_imported():
         "runs once per importer. Move it under `if __name__ == "
         '"__main__":` or into utils:\n  ' + "\n  ".join(offenders)
     )
+
+
+def test_the_audit_refuses_a_file_with_no_window_stamp(tmp_path):
+    """An unstamped file must not pass as fine.
+
+    The audit discovers files by globbing `*/results/*.parquet`, so it
+    cannot miss one. The question is what it does with a file it cannot
+    read a window from, which is what a parquet written by anything other
+    than write_results looks like. Treating that as ok would let a hand-made
+    or half-written file sit among audited results and look checked.
+    """
+    import importlib.util
+
+    import pandas as pd
+
+    from utils.config import repo_root
+
+    spec = importlib.util.spec_from_file_location(
+        "check_results", repo_root() / "check_results.py"
+    )
+    check_results = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(check_results)
+
+    unstamped = tmp_path / "results" / "no_stamp.parquet"
+    unstamped.parent.mkdir(parents=True)
+    pd.DataFrame({"value": [1, 2, 3]}).to_parquet(unstamped)
+
+    status, problems = check_results.describe(unstamped, (1, 99))
+
+    assert status != "ok", (
+        f"a file with no window stamp was reported as {status!r}; it "
+        "cannot be checked, so it must not read as checked"
+    )
+    assert any("stamp" in p for p in problems), (
+        f"the reason should name the missing stamp, got {problems}"
+    )
