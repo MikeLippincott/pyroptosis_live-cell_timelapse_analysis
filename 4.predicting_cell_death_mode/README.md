@@ -193,19 +193,26 @@ Run `python scripts/two_class_death_mode.py`. Dropping the control class
 removes the scattered-versus-blocked asymmetry: both remaining conditions
 sit in adjacent blocks, so plate position helps each equally.
 
-> **These numbers are being regenerated.** The table below came from a run
-> at 5 block shuffles, below the threshold the audit enforces, so its
-> floors are underestimated and both gains are inflated. The script now
-> defaults to 15 and writes a stamped file. The directions are expected to
-> hold and the magnitudes are not: the same correction halved the
-> window-69 gain elsewhere in this repository.
+At 15 block shuffles, time step 4, from
+`results/two_class_death_mode.parquet`:
 
 | Window | Feature set | Accuracy | Floor | Gain |
 | --- | --- | --- | --- | --- |
-| early, tp<100 | HCI | 0.910 | 0.828 | +0.082 |
-| early, tp<100 | SYTOX | 0.795 | 0.767 | +0.028 |
-| late, tp>=100 | HCI | 0.993 | 0.864 | +0.129 |
-| late, tp>=100 | SYTOX | 0.946 | 0.822 | +0.123 |
+| early, tp<100 | HCI | 0.887 | 0.776 | **+0.110** |
+| early, tp<100 | SYTOX | 0.797 | 0.741 | **+0.056** |
+| late, tp>=100 | HCI | 0.989 | 0.764 | +0.226 |
+| late, tp>=100 | SYTOX | 0.934 | 0.739 | +0.195 |
+
+Early, HCI gains +0.054 more than SYTOX above its own floor, ahead at 68%
+of timepoints, p = 0.0179. Late, both gain and HCI stays ahead.
+
+**The correction stands.** SYTOX's early gain is +0.056, clearly above
+zero, so in this cleaner comparison it does carry early death-mode
+information, just about half of what HCI carries.
+
+An earlier version of this table came from 5 block shuffles and reported
++0.082 and +0.028. Both gains were understated, not overstated, because
+the thin floor estimate came out HIGH rather than low that time.
 
 **This corrects the three-class claim.** There SYTOX scored BELOW its own
 floor early, which read as carrying no death-mode information at all. That
