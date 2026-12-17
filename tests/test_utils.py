@@ -2868,3 +2868,57 @@ def test_the_window_69_table_matches_its_file():
                 f"{name} {value:+.3f} that death_mode_window69.parquet "
                 f"gives. The row reads: {line.strip()}"
             )
+
+
+def test_module_3_onset_summary_matches_its_file():
+    """The earliest and median onset table, including its hours.
+
+    This is the table a reader meets first in module 3, and it is the one
+    that makes SYTOX look faster: SYTOX fires earliest and reaches its
+    median sooner. Keeping it pinned matters precisely because it cuts
+    against the repo's own hypothesis.
+    """
+    import re
+
+    from utils.config import repo_root
+    from utils.results import read_results
+
+    path = (
+        repo_root() / "3.compare_sytox_to_CL" / "results" / "onset_timing.parquet"
+    )
+    if not path.is_file():
+        pytest.skip("module 3 has not been run")
+    frame = read_results(path)
+    treated = frame[frame["Metadata_treatment"] != "DMSO"]
+    readme = (repo_root() / "3.compare_sytox_to_CL" / "README.md").read_text()
+
+    for column, label in (("onset_hci", "HCI"), ("onset_sytox", "SYTOX")):
+        onsets = treated[column].dropna()
+        if onsets.empty:
+            continue
+        line = next(
+            (
+                text
+                for text in readme.splitlines()
+                if text.strip().startswith(f"| {label} |") and "tp " in text
+            ),
+            None,
+        )
+        assert line is not None, (
+            f"module 3's README has no onset summary row for {label}"
+        )
+        numbers = [float(n) for n in re.findall(r"[0-9]+\.?[0-9]*", line)]
+        for name, timepoint in (
+            ("earliest", float(onsets.min())),
+            ("median", float(onsets.median())),
+        ):
+            assert any(abs(n - timepoint) < 0.5 for n in numbers), (
+                f"{label}: the README does not quote the {name} onset "
+                f"timepoint {timepoint:.0f}. The row reads: {line.strip()}"
+            )
+            hours = timepoint * 10 / 60
+            assert any(abs(n - hours) < 0.1 for n in numbers), (
+                f"{label}: the README does not quote the {name} onset in "
+                f"hours ({hours:.1f} h at ten minutes a timepoint). The "
+                f"row reads: {line.strip()}"
+            )
