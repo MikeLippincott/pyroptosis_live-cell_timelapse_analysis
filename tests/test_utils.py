@@ -3602,3 +3602,105 @@ def test_the_held_out_compound_probabilities_match_their_file():
                 f"{stated_p}, but the file gives "
                 f"{probabilities[top]:.3f}"
             )
+
+
+def test_the_intensity_tables_match_their_files():
+    """The last two tables with no pin, and they carry a real finding.
+
+    CL640's 39 intensity features gain +0.217 above their own floor while
+    all 455 CL640 features gain +0.100 and all four channels pooled gain
+    nothing. SYTOX intensity sits 0.270 BELOW its floor at every timepoint
+    measured. Those are the strongest per-channel statements in the repo
+    and nothing was checking them.
+
+    Both files share a shape, so one test covers both. The family table
+    quotes no floor column and the channel table does, which is why the
+    floor is checked only where it appears.
+    """
+    import re
+
+    from utils.config import repo_root
+    from utils.results import read_results
+
+    readme = (repo_root() / "README.md").read_text()
+    results = repo_root() / "4.predicting_cell_death_mode" / "results"
+
+    cases = (
+        (
+            "feature_family_contribution.parquet",
+            "| Family | features | gain | p |",
+            {
+                "Intensity": "Intensity",
+                "Texture": "Texture",
+                "Granularity": "Granularity",
+                "RadialDistribution": "RadialDistribution",
+                "CL640, all": "CL640, all",
+            },
+            False,
+        ),
+        (
+            "intensity_across_channels.parquet",
+            "| Intensity features of | n | floor | gain | above floor at | p |",
+            {
+                "CL488 Intensity": "CL488",
+                "CL640 Intensity": "CL640",
+                "NucleoLive Intensity": "NucleoLive",
+                "SYTOX Intensity": "SYTOX",
+                "all four Intensity": "all four pooled",
+            },
+            True,
+        ),
+    )
+    for filename, header, labels, has_floor in cases:
+        path = results / filename
+        if not path.is_file():
+            continue
+        frame = read_results(path).set_index("family")
+        start = readme.find(header)
+        assert start != -1, (
+            f"the main README no longer carries the table headed {header!r}"
+        )
+        section = readme[start : start + 700]
+
+        for key, label in labels.items():
+            assert key in frame.index, f"{filename} has no {key} row"
+            row_pattern = (
+                rf"^\| \*{{0,2}}{re.escape(label)}\*{{0,2}} \| (\d+) \| "
+                rf"([\d.]+) \| \*{{0,2}}([+-][\d.]+)\*{{0,2}} \| "
+                rf"\*{{0,2}}(\d+)%\*{{0,2}} \| \*{{0,2}}([\d.]+)\*{{0,2}} \|"
+                if has_floor
+                else rf"^\| \*{{0,2}}{re.escape(label)}\*{{0,2}} \| (\d+) \| "
+                rf"\*{{0,2}}([+-][\d.]+)\*{{0,2}} \| "
+                rf"\*{{0,2}}([\d.]+)\*{{0,2}} \|"
+            )
+            row = re.search(row_pattern, section, re.MULTILINE)
+            assert row, (
+                f"the table headed {header!r} has no row for '{label}'"
+            )
+            if has_floor:
+                checks = (
+                    ("feature count", int(row.group(1)),
+                     frame.loc[key, "n_features"], 0.5),
+                    ("floor", float(row.group(2)),
+                     frame.loc[key, "grouping_floor"], 0.002),
+                    ("gain", float(row.group(3)),
+                     frame.loc[key, "gain_above_floor"], 0.002),
+                    ("share above floor", float(row.group(4)) / 100,
+                     frame.loc[key, "fraction_above_floor"], 0.01),
+                    ("p", float(row.group(5)),
+                     frame.loc[key, "p_value"], 0.002),
+                )
+            else:
+                checks = (
+                    ("feature count", int(row.group(1)),
+                     frame.loc[key, "n_features"], 0.5),
+                    ("gain", float(row.group(2)),
+                     frame.loc[key, "gain_above_floor"], 0.002),
+                    ("p", float(row.group(3)),
+                     frame.loc[key, "p_value"], 0.002),
+                )
+            for name, stated, actual, tolerance in checks:
+                assert abs(stated - float(actual)) < tolerance, (
+                    f"the table headed {header!r} states a {name} of "
+                    f"{stated} for '{label}' but {filename} gives {actual}"
+                )
