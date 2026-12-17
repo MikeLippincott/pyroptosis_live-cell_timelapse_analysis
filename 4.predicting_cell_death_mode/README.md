@@ -102,8 +102,8 @@ A model that never saw these compounds, mean predicted probability:
 | UM5856 3 uM | pyroptosis 0.48 | apoptosis 0.53 |
 | UM5856 10 + MCC950 | control 0.91 | control 0.59 |
 | UM5856 3 + MCC950 | control 0.90 | control 0.70 |
-| Flagellin 1 / 0.1 uM | control 0.80 / 0.81 | control 0.67 / 0.60 |
-| Thapsigargin 1 uM | control 0.75 | control 0.66 |
+| Flagellin 1 / 0.1 uM | control 0.85 / 0.84 | control 0.70 / 0.65 |
+| Thapsigargin 1 uM | control 0.73 | control 0.68 |
 
 MCC950 inhibits the NLRP3 inflammasome. HCI calls UM5856 pyroptotic and the
 MCC950 arms rescued to control, which is the coherent story. SYTOX calls the

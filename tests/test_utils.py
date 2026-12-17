@@ -3548,17 +3548,18 @@ def test_the_early_gain_above_floor_table_matches_its_file():
 
 
 def test_the_held_out_compound_probabilities_match_their_file():
-    """Eight probabilities, every one of them stale when checked.
+    """Every row of the held-out table, read FROM the table.
 
-    The table reports what a three-class model trained without these
-    compounds predicts for them. Each call was right and each probability
-    was wrong: 0.55, 0.63, 0.50, 0.48, 0.87, 0.58, 0.87 and 0.68 against a
-    file giving 0.49, 0.67, 0.48, 0.53, 0.91, 0.59, 0.90 and 0.70.
+    This test used to carry a dict of the four UM5856 compounds against a
+    table of six rows, and the two it left out were stale by seven numbers:
+    flagellin at 0.80/0.81 and 0.67/0.60 against 0.85/0.84 and 0.70/0.65,
+    thapsigargin at 0.75 and 0.66 against 0.73 and 0.68. I corrected the
+    rows the dict named and left the rest, in one table, in one sitting,
+    while cataloguing this exact failure mode elsewhere.
 
-    This table carries the section's point, that MCC950 moves the call to
-    control when control is available, against the forced two-way call
-    above it that has nowhere to put a quiet well. The calls carried that
-    point correctly throughout; only the confidence figures had drifted.
+    So the rows come from the table now. A row naming two doses, as
+    flagellin does with 'control 0.85 / 0.84', is read as both rather than
+    skipped, because skipping is what produced the staleness.
     """
     import re
 
@@ -3578,50 +3579,102 @@ def test_the_held_out_compound_probabilities_match_their_file():
         repo_root() / "4.predicting_cell_death_mode" / "README.md"
     ).read_text()
 
-    rows = {
-        "UM5856 10 uM": "UM5856_10",
-        "UM5856 3 uM": "UM5856_3",
-        "UM5856 10 + MCC950": "UM5856_10+MCC950_10",
-        "UM5856 3 + MCC950": "UM5856_3+MCC950_10",
-    }
-    for label, compound in rows.items():
-        row = re.search(
-            rf"^\| {re.escape(label)} \| (\w+) ([\d.]+) \| (\w+) ([\d.]+) \|",
-            readme,
-            re.MULTILINE,
-        )
-        assert row, (
-            f"module 4's README has no held-out probability row for "
-            f"'{label}'"
-        )
-        for group, feature_set, which in (
-            (0, "hci", "HCI"),
-            (2, "single_marker", "SYTOX"),
-        ):
+    start = readme.find("| Compound | HCI call | SYTOX call |")
+    assert start != -1, (
+        "module 4's README no longer carries the held-out probability table"
+    )
+    section = readme[start : start + 600]
+    rows = re.findall(
+        r"^\| ([A-Za-z][^|]*?) \| (\w+) ([\d. /]+) \| (\w+) ([\d. /]+) \|",
+        section,
+        re.MULTILINE,
+    )
+    assert len(rows) >= 6, (
+        f"the held-out table yielded {len(rows)} rows, expected at least 6"
+    )
+
+    def compounds_named(label):
+        """'Flagellin 1 / 0.1 uM' names Flagellin_1 and Flagellin_0.1."""
+        label = label.replace("uM", "").replace("\u00b5M", "").strip()
+        label = label.replace(" + ", "+")
+        head, _, tail = label.partition(" ")
+        doses = [d.strip() for d in tail.split("/") if d.strip()]
+        if not doses:
+            return [head]
+        return [f"{head}_{dose}" for dose in doses]
+
+    checked = 0
+    for label, hci_call, hci_values, sytox_call, sytox_values in rows:
+        names = compounds_named(label)
+        stated = {
+            "hci": (hci_call, [v.strip() for v in hci_values.split("/")]),
+            "single_marker": (
+                sytox_call,
+                [v.strip() for v in sytox_values.split("/")],
+            ),
+        }
+        for feature_set, (call, values) in stated.items():
             predictions = results[feature_set].get("held_out_predictions")
             if not predictions:
                 continue
-            probabilities = {
-                label_name: values[compound]
-                for label_name, values in predictions.items()
-                if compound in values
-            }
-            assert probabilities, (
-                f"death_mode_results.json has no {feature_set} prediction "
-                f"for {compound}"
+            assert len(values) == len(names), (
+                f"'{label.strip()}' names {len(names)} compounds but gives "
+                f"{len(values)} {feature_set} probabilities"
             )
-            top = max(probabilities, key=probabilities.get)
-            stated_call = row.group(group + 1)
-            stated_p = float(row.group(group + 2))
-            assert stated_call == top, (
-                f"'{label}' is reported as a {which} {stated_call} call, "
-                f"but the file's highest probability is {top}"
-            )
-            assert abs(stated_p - probabilities[top]) < 0.005, (
-                f"'{label}' is reported with a {which} probability of "
-                f"{stated_p}, but the file gives "
-                f"{probabilities[top]:.3f}"
-            )
+            known = set()
+            for row in predictions.values():
+                known.update(row)
+            for compound, value in zip(names, values):
+                # The table writes 'UM5856 10 + MCC950' where the file says
+                # 'UM5856_10+MCC950_10': the display name drops the second
+                # compound's dose. Take an exact key when there is one, and
+                # otherwise a prefix match that is unique, so the shortened
+                # label cannot quietly resolve to the wrong row.
+                if compound not in known:
+                    candidates = sorted(
+                        k for k in known if k.startswith(compound)
+                    )
+                    assert len(candidates) == 1, (
+                        f"the table names '{label.strip()}', which resolves "
+                        f"to {compound!r} and matches {len(candidates)} "
+                        f"compounds in the file: {candidates}"
+                    )
+                    compound = candidates[0]
+                probabilities = {
+                    name: row[compound]
+                    for name, row in predictions.items()
+                    if compound in row
+                }
+                assert probabilities, (
+                    f"the table names '{label.strip()}', but "
+                    f"death_mode_results.json has no {feature_set} "
+                    f"prediction for {compound}"
+                )
+                top = max(probabilities, key=probabilities.get)
+                assert call == top, (
+                    f"'{compound}' is reported as a {feature_set} {call} "
+                    f"call, but the file's highest probability is {top}"
+                )
+                # Half a display unit, not slightly less: flagellin 0.1
+                # sits at 0.845, exactly on the boundary, and a correctly
+                # rounded 0.84 must not read as a mismatch.
+                decimals = len(value.partition(".")[2]) or 2
+                allowed = 0.5 * 10**-decimals + 1e-9
+                assert abs(float(value) - probabilities[top]) <= allowed, (
+                    f"'{compound}' is reported with a {feature_set} "
+                    f"probability of {value}, but the file gives "
+                    f"{probabilities[top]:.4f}"
+                )
+                checked += 1
+    # Fourteen: four single-dose UM5856 rows and one thapsigargin row give
+    # five probabilities per feature set, and flagellin's two doses give
+    # two more, so seven each across HCI and SYTOX. I first wrote sixteen
+    # here and the guard caught the arithmetic, which is the whole reason
+    # for stating a floor rather than trusting the loop to have run.
+    assert checked == 14, (
+        f"{checked} probabilities were checked; the held-out table should "
+        "yield 14, so a row or a dose is being skipped or double-counted"
+    )
 
 
 def test_the_intensity_tables_match_their_files():
