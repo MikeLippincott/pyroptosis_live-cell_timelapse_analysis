@@ -33,7 +33,7 @@ from sklearn.model_selection import LeaveOneGroupOut
 from sklearn.metrics import balanced_accuracy_score
 from train_death_mode import build_model
 from test_plate_position import shuffle_labels_by_block
-from utils.config import load_config
+from utils.config import load_config, narrowed_timepoints
 from utils.data_loading import (TREATMENT_COLUMNS, aggregate_fovs, drop_degenerate_features,
     feature_columns, feature_sets, list_columns, load_profiles)
 from utils.labels import add_treatment_columns
@@ -55,22 +55,35 @@ def score(fr, fl):
         m=build_model(0); m.fit(X[a],y[a]); p[b]=m.predict(X[b])
     return float(balanced_accuracy_score(y,p))
 
-times = sorted(lab.Metadata_Time.unique())[::8]
+import argparse
+_ap = argparse.ArgumentParser(description=__doc__)
+_ap.add_argument("--max-timepoint", type=int, default=None,
+                 help="Narrow to this timepoint; the configured window "
+                      "still applies and bounds it. Default is the window.")
+_ap.add_argument("--time-step", type=int, default=8)
+_ap.add_argument("--early-until", type=int, default=100,
+                 help="Timepoints below this count as the early window. "
+                      "This is an analysis boundary, not the data window.")
+_ap.add_argument("--block-shuffles", type=int, default=15)
+_args = _ap.parse_args()
+times = narrowed_timepoints(config.window, lab.Metadata_Time.unique(),
+                            _args.max_timepoint, _args.time_step)
 rows=[]
 for t in times:
     at = lab.loc[lab.Metadata_Time==t]
-    shuf = [shuffle_labels_by_block(at, 100+r) for r in range(5)]
+    shuf = [shuffle_labels_by_block(at, 100+r) for r in range(_args.block_shuffles)]
     for name in ["hci","single_marker"]:
         fl = sets[name]
         rows.append({"t":int(t),"set":name,"acc":score(at,fl),
                      "floor":float(np.mean([score(s,fl) for s in shuf]))})
 d=pd.DataFrame(rows); d["gain"]=d.acc-d.floor
-for w,lbl in [(d[d.t<100],"early (<100)"),(d[d.t>=100],"late (>=100)")]:
+for w,lbl in [(d[d.t<_args.early_until],f"early (<{_args.early_until})"),
+              (d[d.t>=_args.early_until],f"late (>={_args.early_until})")]:
     print(f"\n{lbl}  n={w.t.nunique()} timepoints")
     for name in ["hci","single_marker"]:
         s=w[w["set"]==name]
         print(f"  {name:<16} acc {s.acc.mean():.3f}  floor {s.floor.mean():.3f}  gain {s.gain.mean():+.3f}")
 from scipy import stats
-e=d[d.t<100].pivot_table(index="t",columns="set",values="gain")
+e=d[d.t<_args.early_until].pivot_table(index="t",columns="set",values="gain")
 diff=e["hci"]-e["single_marker"]
 print(f"\nearly HCI-SYTOX gain difference: {diff.mean():+.3f}, HCI larger in {(diff>0).mean():.0%}, p={stats.wilcoxon(diff,alternative='greater').pvalue:.4f}")

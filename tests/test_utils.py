@@ -1189,6 +1189,47 @@ def test_audit_flags_an_underpowered_cross_check(tmp_path, monkeypatch):
     assert audit.describe(enough, wanted)[0] == "ok"
 
 
+def test_no_script_hardcodes_a_timepoint_cutoff():
+    """Discover the scripts rather than listing them.
+
+    Four scripts were found hardcoding a cutoff of 69 or 100 timepoints,
+    which silently ignored the window in force. They were fixed and a test
+    was written naming those four. It did not catch the fifth,
+    two_class_death_mode.py, which had the same bug: a test carrying a
+    hardcoded list of files always lags the directory it is about.
+
+    So this walks every script in the repository and looks for a literal
+    comparison against a timepoint. A new script cannot escape it by not
+    being on a list.
+    """
+    import re
+
+    from utils.config import repo_root
+
+    # A cutoff looks like `t < 100`, `Metadata_Time <= 69`, `.t>=100`.
+    pattern = re.compile(
+        r"(?:Metadata_Time|\bt)\s*[<>]=?\s*\d+"
+    )
+    offenders = []
+    for script in sorted(repo_root().glob("*/scripts/*.py")):
+        for number, line in enumerate(script.read_text().splitlines(), 1):
+            stripped = line.strip()
+            if stripped.startswith("#") or '"""' in stripped:
+                continue
+            # A comparison against a FLAG is the correct form, not a cutoff.
+            if "_args." in line or "args." in line:
+                continue
+            if pattern.search(line):
+                offenders.append(f"{script.name}:{number}: {stripped}")
+
+    assert not offenders, (
+        "These lines compare a timepoint against a literal, which ignores "
+        "the window in force. Take the timepoints from "
+        "utils.config.narrowed_timepoints, or make the boundary a flag:\n  "
+        + "\n  ".join(offenders)
+    )
+
+
 def test_cross_checks_wire_their_flags_through_to_the_stamp():
     """A flag that is parsed but never used is the bug to guard against.
 

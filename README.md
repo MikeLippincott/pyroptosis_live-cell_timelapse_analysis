@@ -508,7 +508,15 @@ flags any results file whose settings record fewer than 8 timepoints, and
 names the p-value floor so a reader can see the number carries no
 information.
 
-Four of them were also **hardcoding a cutoff of 69 or 100 timepoints**,
+**A test that names files always lags the directory.** Four scripts were
+found hardcoding a cutoff, fixed, and a test written naming those four. It
+did not catch the fifth, `two_class_death_mode.py`, which had the same bug
+and was simply not on the list. The test now walks every script in the
+repository and looks for a literal timepoint comparison, so a new script
+cannot escape it by not being named. It was verified by planting a script
+that violates the rule and confirming the test fails.
+
+Five of them were **hardcoding a cutoff of 69 or 100 timepoints**,
 which silently ignored the window in force and defeated the point of
 carrying one tunable window in an intermediate file. They now go through
 `utils.config.narrowed_timepoints`, which bounds any narrowing by the
