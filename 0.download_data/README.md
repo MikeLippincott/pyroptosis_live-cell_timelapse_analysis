@@ -27,6 +27,7 @@ was **checked with `cmp`**, not inferred from their equal sizes, for both
 the normalized and the feature-selected pair. It is a fact about this
 source directory today, so re-check it if the upstream pipeline changes
 what consensus means.
+
 Single-cell stages 10 and 11 (about 500 GB) are not copied, because the
 analysis is well level.
 
