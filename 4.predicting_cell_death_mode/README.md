@@ -233,7 +233,20 @@ set's own floor, under all four class sets:
 | pyroptosis / control | +0.192 | -0.064 | +0.257 | **0.003** |
 | apoptosis / control | -0.007 | -0.041 | +0.034 | 0.222 |
 
-Floors over 15 block shuffles. Two class sets carry the advantage
+Floors over 15 block shuffles.
+
+**Two independent scripts agree on the pyroptosis-against-apoptosis
+number.** This sweep gives an HCI advantage of +0.058 at p = 0.073 over 13
+timepoints at a step of 8. `two_class_death_mode.py`, which shares no code
+with it, gives +0.054 at p = 0.0179 over 25 timepoints at a step of 4. The
+effect sizes agree to within 0.004; the p-values differ because the finer
+step has twice the timepoints and so the power to resolve it.
+
+That is worth more than either number alone. A result reproduced by a
+second implementation at a different resolution is not an artifact of how
+one script happens to slice the data.
+
+Two class sets carry the advantage
 significantly; pyroptosis against apoptosis is suggestive at p = 0.073.
 
 The fourth is still the finding, and it sharpened: HCI does not separate

@@ -1883,3 +1883,53 @@ def test_module_3_counts_agree_with_its_file_and_itself():
         assert f"| {label} | {count} wells |" in readme, (
             f"module 3's table should give {label} as {count} wells"
         )
+
+
+def test_the_specification_sweep_table_matches_its_file():
+    """The sweep is the table the headline claim is checked against.
+
+    It survived every drift found in module 4, which is worth pinning
+    rather than relying on.
+    """
+    import re
+
+    import pandas as pd
+
+    from utils.config import repo_root
+
+    root = repo_root()
+    path = (
+        root / "4.predicting_cell_death_mode" / "results"
+        / "specification_sweep.parquet"
+    )
+    if not path.is_file():
+        import pytest
+
+        pytest.skip("the sweep file has not been generated yet")
+
+    frame = pd.read_parquet(path)
+    gains = frame.pivot_table(
+        index="class_set", columns="feature_set", values="gain_above_floor"
+    )
+    readme = (root / "4.predicting_cell_death_mode" / "README.md").read_text()
+
+    for row_label, class_set in (
+        ("all three", "all three"),
+        ("pyroptosis / apoptosis", "pyro vs apop"),
+        ("pyroptosis / control", "pyro vs control"),
+        ("apoptosis / control", "apop vs control"),
+    ):
+        row = re.search(
+            rf"^\| {re.escape(row_label)} \| ([+-][\d.]+) \| ([+-][\d.]+) \|",
+            readme,
+            re.MULTILINE,
+        )
+        assert row, f"the sweep table has no {row_label} row"
+        for name, stated, actual in (
+            ("HCI", float(row.group(1)), gains.loc[class_set, "hci"]),
+            ("SYTOX", float(row.group(2)), gains.loc[class_set, "single_marker"]),
+        ):
+            assert abs(stated - actual) < 0.002, (
+                f"the sweep table states {row_label} {name} as {stated:+.3f} "
+                f"but the file gives {actual:+.3f}"
+            )
