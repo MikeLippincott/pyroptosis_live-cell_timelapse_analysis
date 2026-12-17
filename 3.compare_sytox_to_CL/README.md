@@ -119,3 +119,45 @@ Recorded because the first two produced a confident, wrong result.
    control is measured against the centroid of the OTHER controls.
 3. Scaling by 4 control wells' baseline spread gave near-zero divisors and
    distances near 1e13. The scale is now taken over all wells and floored.
+
+
+## A control well was judged against a threshold it helped set
+
+The envelope is the control wells' mean distance plus three times their
+spread, recomputed at every timepoint. The well being scored was in the
+pool that scored it: with four controls each supplies a quarter of the
+mean, so a control that drifts raises its own threshold and partly hides
+itself. Only the false-positive count is affected, and only in the
+optimistic direction; treated wells are never in the envelope, so their
+onsets do not move.
+
+`--leave-one-out-envelope` excludes each control from its own bound. Both
+modes, cosine, at the published settings:
+
+| Readout | Envelope | Wells fired | Control wells that fired |
+| --- | --- | --- | --- |
+| HCI | shared | 25 | 0 of 4 |
+| HCI | leave-one-out | 26 | **1 of 4** |
+| SYTOX | shared | 27 | 0 of 4 |
+| SYTOX | leave-one-out | 28 | **1 of 4** |
+
+The shared rows reproduce the published file exactly, 25 and 27, which is
+how the change is known not to have altered anything else.
+
+**A scratch measurement put this at one extra for HCI and two for SYTOX,
+and that asymmetry did not survive the real script: both gain exactly
+one.** The scratch harness averaged fields of view differently. It was
+right that the effect exists and wrong about its shape, which is the
+reason for re-running it here rather than quoting it.
+
+### Two false-positive counts, both correct
+
+This table says 0 of 4 controls fired, while the reconciliation table says
+HCI 1 and SYTOX 3. Those count different things and neither is wrong:
+
+- **here**: DMSO wells only, the 4 wells that define the envelope.
+- **reconciliation**: every condition module 4 treats as quiet, which is
+  DMSO plus both flagellin doses and both MCC950 rescue arms.
+
+The second is the stricter test and the more interesting one. The first is
+a sanity check on the envelope itself.
