@@ -545,6 +545,15 @@ accuracies cannot be compared directly. Pooled over timepoints:
 | HCI | 0.847 | 0.724 | +0.123 |
 | SYTOX | 0.778 | 0.593 | **+0.185** |
 
+**These two floors have not been regenerated.** `train_death_mode.py`,
+which produces them, takes no `--block-shuffles` flag and writes no stamped
+results, so the audit cannot see them and the thin-floor correction has not
+been applied. Averaging the per-timepoint gains at 15 shuffles instead
+gives HCI +0.155 and SYTOX +0.096, which points the other way. That is a
+different method, not a refutation, but **treat the SYTOX +0.185 in this
+table as unverified** until the script is brought up to the same standard
+as the rest of the module.
+
 HCI scores higher in absolute terms partly because HCI features make
 replicate wells resemble each other more, whatever the label means. Above
 its own floor, SYTOX gains MORE from the labels being correct. So the
@@ -558,18 +567,33 @@ feature set's own grouping floor:
 
 | Feature set | Real | Grouping floor | Gain | Above floor | p |
 | --- | --- | --- | --- | --- | --- |
-| HCI | 0.744 | 0.659 | **+0.085** | 85% of tp | 0.0067 |
-| HCI + SYTOX | 0.733 | 0.650 | +0.083 | 77% | 0.013 |
-| shape | 0.662 | 0.593 | +0.069 | 62% | 0.15 |
-| SYTOX | 0.517 | 0.579 | **-0.061** | 23% | 0.92 |
+| HCI | 0.744 | 0.651 | **+0.092** | 77% of tp | 0.0031 |
+| HCI + SYTOX | 0.733 | 0.640 | +0.093 | 85% | 0.0052 |
+| shape | 0.662 | 0.589 | +0.073 | 62% | 0.108 |
+| SYTOX | 0.517 | 0.571 | **-0.054** | 23% | 0.93 |
 
-**SYTOX scores BELOW its own grouping floor early.** Moving the labels
-between treatments does better than the real labels, so SYTOX carries no
-death-mode information at all before timepoint 100: its 0.517 is replicate
-grouping and nothing else.
+Floors over 15 block shuffles.
+
+**SYTOX scores BELOW its own grouping floor early**, so moving the labels
+between treatments does better than the real labels do.
+
+Read on its own that says SYTOX carries no early death-mode information at
+all. **An earlier version of this README said exactly that, and it is
+overstated.** The three-class setup includes the control condition, whose
+wells are scattered rather than blocked, and that asymmetry reaches the
+floor estimate. Scoring pyroptosis against apoptosis only, where both sit
+in adjacent blocks, SYTOX gains +0.069 above its own floor rather than
+falling below it. Less than HCI, not nothing. See the headline at the top
+of this file.
 
 HCI minus SYTOX in gain above floor: +0.146, HCI larger at 92% of
-timepoints, p = 0.00037.
+timepoints, p = 0.00024.
+
+This table was regenerated at 15 block shuffles and barely moved: at 6 it
+read +0.085, +0.083, +0.069 and -0.061, with the difference at p = 0.00037.
+The per-timepoint result over 36 timepoints is the sturdiest figure in the
+repository. The narrow-window channel tables, computed over 10 wells, were
+the ones the floor correction moved.
 
 So the early advantage survives the confound correction, and is cleaner
 than the raw accuracies suggested. The pooled comparison fails only because
