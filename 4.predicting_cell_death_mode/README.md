@@ -189,6 +189,18 @@ The advantage survives three of four class sets. The fourth is the
 finding: HCI does not separate apoptosis from control early. Its raw
 accuracy there is 0.830 against a floor of 0.818.
 
+## CL640 carries it
+
+Run `python scripts/channel_contribution.py`. Pyroptosis versus control
+inside the clean window 1 to 69, each channel against its own floor: CL640
++0.119 (p = 0.007), NucleoLive +0.063 (p = 0.066), CL488 +0.019
+(p = 0.261), shape +0.071 (p = 0.123), SYTOX -0.183. All three channels
+together reach +0.215, so the information is complementary.
+
+Over the wider early window shape reaches +0.181 and the picture is
+ambiguous; inside the clean window it collapses, which the +74.6% control
+crowding predicts.
+
 ## The caution that matters most
 
 The absolute accuracies are inflated by the plate layout, and the inflation

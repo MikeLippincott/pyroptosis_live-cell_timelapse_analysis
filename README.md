@@ -57,6 +57,35 @@ permeabilization and swelling while early apoptosis is subtler.
 The claim this supports is narrower and more defensible than the one the
 module started with.
 
+### Which channel carries it: CL640
+
+`channel_contribution.py` scores each channel alone on pyroptosis versus
+control, inside module 1's proposed clean window of timepoints 1 to 69:
+
+| Channel | features | gain | p |
+| --- | --- | --- | --- |
+| CL488 | 460 | +0.019 | 0.261 |
+| **CL640** | 455 | **+0.119** | **0.007** |
+| NucleoLive | 433 | +0.063 | 0.066 |
+| SYTOX | 460 | -0.183 | 0.999 |
+| shape | 300 | +0.071 | 0.123 |
+| HCI, all three | 1348 | **+0.215** | 0.001 |
+
+Run over the wider early window instead, shape alone reaches +0.181
+(p = 0.034) and the picture is ambiguous. Inside the clean window shape
+collapses to +0.071 and loses significance, which is what the +74.6%
+control crowding predicts, while **CL640 strengthens and is the only single
+channel that stays significant**.
+
+The three channels together still beat any one of them, +0.215 against
++0.119, so the information is complementary rather than concentrated in
+CL640.
+
+**What CL640 reports biologically is not something this analysis can say,
+and checking it against the dye's documented behaviour is the obvious next
+move.** If it tracks membrane permeabilization, the mechanism and the
+statistics agree.
+
 ### The general form of the comparison Comparing pyroptosis against apoptosis, where both
 conditions sit in adjacent plate blocks so the layout helps each equally,
 HCI gains +0.082 above its own grouping floor early against SYTOX's +0.028,
