@@ -30,15 +30,24 @@ The full plan and the open questions are in [ANALYSIS_PLAN.md](ANALYSIS_PLAN.md)
 
 ## The headline, at the confidence the data supports
 
-**Before cells visibly rupture, HCI carries death-mode information and SYTOX
-carries none.** SYTOX is not merely worse early: it scores BELOW the accuracy
-reachable from replicate grouping alone, so its early numbers contain no
-information about which death mode a well is in.
+**Before cells visibly rupture, HCI carries substantially more death-mode
+information than SYTOX.** Comparing pyroptosis against apoptosis, where both
+conditions sit in adjacent plate blocks so the layout helps each equally,
+HCI gains +0.082 above its own grouping floor early against SYTOX's +0.028,
+a difference of +0.054 with HCI ahead at 77% of timepoints, p = 0.013.
+
+An earlier version of this README said SYTOX carries NONE. That came from
+the three-class setup, which includes the control class, and DMSO is the
+only condition whose wells are scattered rather than blocked. That asymmetry
+reaches the floor estimate, and there SYTOX scored below its own floor.
+Removing it, SYTOX scores above its floor, by less than HCI. Less, not
+none.
 
 The claim survives every control built for it: per-well splits, a shuffled
 null, per-timepoint scoring to defeat saturation, a per-feature-set grouping
-floor for the plate-position confound, and a re-run inside module 1's clean
-window. On the held-out compounds, HCI calls UM5856 pyroptotic in 100% of
+floor for the plate-position confound, a re-run inside module 1's clean
+window, and the two-class comparison above where the confound is symmetric
+between the classes. On the held-out compounds, HCI calls UM5856 pyroptotic in 100% of
 refits while the SYTOX call contradicting it holds in 56%.
 
 What is NOT established: that HCI detects death earlier. Both readouts notice

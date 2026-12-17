@@ -123,6 +123,29 @@ are classified almost perfectly at timepoint 1, before any drug could act,
 while the scattered control class fails. Position, not biology. See the
 root README.
 
+## Pyroptosis against apoptosis, where the confound is symmetric
+
+Run `python scripts/two_class_death_mode.py`. Dropping the control class
+removes the scattered-versus-blocked asymmetry: both remaining conditions
+sit in adjacent blocks, so plate position helps each equally.
+
+| Window | Feature set | Accuracy | Floor | Gain |
+| --- | --- | --- | --- | --- |
+| early, tp<100 | HCI | 0.910 | 0.828 | **+0.082** |
+| early, tp<100 | SYTOX | 0.795 | 0.767 | **+0.028** |
+| late, tp>=100 | HCI | 0.993 | 0.864 | +0.129 |
+| late, tp>=100 | SYTOX | 0.946 | 0.822 | +0.123 |
+
+Early, HCI gains +0.054 more than SYTOX above its own floor, ahead at 77%
+of timepoints, p = 0.013. Late, the two are level.
+
+**This corrects the three-class claim.** There SYTOX scored BELOW its own
+floor early, which read as carrying no death-mode information at all. That
+result depends on the control class, whose scattered layout distorts the
+floor estimate. In this cleaner comparison SYTOX does carry early
+information, just less than HCI. The HCI advantage survives; its size and
+its description do not.
+
 ## The caution that matters most
 
 The absolute accuracies are inflated by the plate layout, and the inflation
