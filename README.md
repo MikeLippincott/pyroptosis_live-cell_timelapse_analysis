@@ -659,12 +659,23 @@ and that it is **wired**: a first attempt added the argument to six
 parsers without connecting it to the write, which promises a protection
 that is not there and is worse than no flag.
 
-Wiring it exposed one more thing. Several scripts printed the file they
-had written with `relative_to(Path.cwd())`, which raises when the path is
-outside the repository, exactly where `--output` sends it. The run crashed
-*after* the write succeeded. `utils.describe_path` falls back to the full
-path, and the flag was verified by running three scripts with it and
-confirming the published files were untouched.
+Wiring it exposed one more thing, and I fixed it twice before getting it
+right. Scripts printed the file they had written with `relative_to(...)`,
+which raises when the path is not inside the repository, which is exactly
+where `--output` can point. The run then crashed *after* the write had
+succeeded: correct file, failure exit code.
+
+The first fix grepped for two spellings of that call and repaired four
+scripts. **There was a third spelling, `relative_to(repo_root())`, in
+twelve more places**, and the full pipeline found it by crashing on a
+relative `--output` path, which fails the check even though it is inside
+the repository. All of them now use `utils.describe_path`, which handles
+a relative path, an absolute one inside the repository, and one outside
+it.
+
+The lesson is about the fix, not the bug: grepping for the spellings I
+remembered writing found a third of them. Counting all the call sites
+first would have found all of them.
 
 ### Where the drift was, and why
 

@@ -2265,3 +2265,40 @@ def test_the_audit_refuses_a_file_with_no_window_stamp(tmp_path):
     assert any("stamp" in p for p in problems), (
         f"the reason should name the missing stamp, got {problems}"
     )
+
+
+def test_a_path_flag_is_honoured_everywhere_the_file_is_read():
+    """One run must not read two different versions of the same input.
+
+    reconcile_with_module4 takes --onsets, honoured where the main
+    reconciliation reads it and ignored by the onset-spread report, which
+    re-opened the canonical path directly. Pointing the flag at the
+    leave-one-out onsets therefore produced one report built from two
+    sources, with nothing saying so.
+
+    The rule: when a flag's default names a parquet, that filename must
+    appear exactly once in the script, as that default. A second mention
+    is a read that bypasses the flag.
+    """
+    import re
+
+    from utils.config import repo_root
+
+    offenders = []
+    for script in sorted(repo_root().glob("*/scripts/*.py")):
+        source = script.read_text()
+        defaults = re.findall(r'default="([^"]*/)?([a-z_0-9]+\.parquet)"', source)
+        for _, filename in defaults:
+            mentions = [
+                source[: m.start()].count("\n") + 1
+                for m in re.finditer(re.escape(filename), source)
+            ]
+            if len(mentions) > 1:
+                extra = ", ".join(f"line {n}" for n in mentions[1:])
+                offenders.append(f"{script.name}: {filename} again at {extra}")
+
+    assert not offenders, (
+        "these scripts name a results file that is also a flag's default, "
+        "so that read bypasses the flag and one run can mix two "
+        "sources:\n  " + "\n  ".join(offenders)
+    )

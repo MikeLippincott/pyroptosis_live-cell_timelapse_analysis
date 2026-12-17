@@ -36,7 +36,7 @@ from scipy import stats
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from utils.config import load_config, repo_root  # noqa: E402
-from utils.results import resolve_output, write_results  # noqa: E402
+from utils.results import describe_path, resolve_output, write_results  # noqa: E402
 from utils.data_loading import (  # noqa: E402
     TREATMENT_COLUMNS,
     aggregate_fovs,
@@ -473,7 +473,7 @@ def main(argv: list[str] | None = None) -> int:
             "profile": args.profile,
         },
     )
-    print(f"\nWrote {out_path.relative_to(repo_root())}")
+    print(f"\nWrote {describe_path(out_path)}")
     return 0
 
 

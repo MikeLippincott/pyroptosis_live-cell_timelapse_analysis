@@ -27,6 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from utils.config import load_config, repo_root  # noqa: E402
 from utils.plotting import label_time_axis  # noqa: E402
 from utils.results import (  # noqa: E402
+    describe_path,
     figure_stamp,
     read_results,
     settings_of,
@@ -219,7 +220,7 @@ def main(argv: list[str] | None = None) -> int:
             config.window, "death_mode_over_time.parquet", settings_of(results)
         ),
     )
-    print(f"\nWrote {out_path.relative_to(repo_root())}")
+    print(f"\nWrote {describe_path(out_path)}")
     return 0
 
 

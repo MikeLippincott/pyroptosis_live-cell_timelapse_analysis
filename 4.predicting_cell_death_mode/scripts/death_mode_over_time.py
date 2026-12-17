@@ -36,7 +36,7 @@ from utils.models import build_model
 from train_death_mode import FEATURE_SETS  # noqa: E402
 
 from utils.config import AnalysisWindow, load_config, repo_root  # noqa: E402
-from utils.results import write_results  # noqa: E402
+from utils.results import describe_path, write_results  # noqa: E402
 from utils.data_loading import (  # noqa: E402
     TREATMENT_COLUMNS,
     aggregate_fovs,
@@ -272,7 +272,7 @@ def main(argv: list[str] | None = None) -> int:
     # A path given on the command line may sit outside the repository, so
     # relative_to would raise rather than print.
     try:
-        shown = out_path.relative_to(repo_root())
+        shown = describe_path(out_path)
     except ValueError:
         shown = out_path
     print(f"\nWrote {shown}")

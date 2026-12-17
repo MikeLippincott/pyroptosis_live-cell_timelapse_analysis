@@ -24,7 +24,7 @@ import pandas as pd  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from utils.results import figure_stamp  # noqa: E402
+from utils.results import describe_path, figure_stamp  # noqa: E402
 from utils.config import load_config, repo_root  # noqa: E402
 
 FEATURE_SET_LABELS = {
@@ -144,7 +144,7 @@ def main() -> int:
         dpi=150,
         metadata=figure_stamp(config.window, "death_mode_results.json"),
     )
-    print(f"Wrote {out_path.relative_to(repo_root())}")
+    print(f"Wrote {describe_path(out_path)}")
     return 0
 
 

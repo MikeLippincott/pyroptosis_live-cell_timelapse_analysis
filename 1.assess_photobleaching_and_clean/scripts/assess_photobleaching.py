@@ -31,6 +31,7 @@ import pandas as pd
 # Make the repository root importable when run as a script.
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from utils.results import describe_path  # noqa: E402
 from utils.config import load_config, repo_root, write_analysis_window  # noqa: E402
 from utils.data_loading import (  # noqa: E402
     ALL_CHANNELS,
@@ -513,7 +514,7 @@ def main(argv: list[str] | None = None) -> int:
             handle,
             indent=2,
         )
-    print(f"\nWrote {results_path.relative_to(repo_root())}")
+    print(f"\nWrote {describe_path(results_path)}")
 
     if args.write_window:
         path = write_analysis_window(
@@ -531,7 +532,7 @@ def main(argv: list[str] | None = None) -> int:
                 },
             },
         )
-        print(f"Wrote {path.relative_to(repo_root())} - every module now uses it.")
+        print(f"Wrote {describe_path(path)} - every module now uses it.")
     else:
         print("Window not written. Re-run with --write-window to apply it.")
 

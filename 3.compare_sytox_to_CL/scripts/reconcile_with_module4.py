@@ -191,7 +191,7 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
-def report_onset_spread(per_treatment: pd.Series) -> None:
+def report_onset_spread(per_treatment: pd.Series, onsets_path: Path) -> None:
     """Are the low-mAP treatments the ones whose replicates die out of step?
 
     A treatment whose three wells depart at very different times has
@@ -202,12 +202,15 @@ def report_onset_spread(per_treatment: pd.Series) -> None:
 
     Args:
         per_treatment: Mean mAP per treatment.
+        onsets_path: The onsets file to read. Passed in rather than
+            hardcoded: this function used to load the canonical file while
+            the rest of the run honoured --onsets, so pointing that flag at
+            the leave-one-out onsets gave one report built from two
+            different sources.
     """
     from scipy import stats
 
-    onsets = read_results(
-        repo_root() / "3.compare_sytox_to_CL" / "results" / "onset_timing.parquet"
-    )
+    onsets = read_results(onsets_path)
     rows = []
     for treatment, group in onsets.groupby("Metadata_treatment"):
         values = group["onset_hci"].dropna()
@@ -303,7 +306,7 @@ def report_map_agreement(map_path: Path, config) -> None:
             f"  The highest-scoring quiet condition reaches "
             f"{quiet.max():.3f}, above them."
         )
-        report_onset_spread(per_treatment)
+        report_onset_spread(per_treatment, repo_root() / args.onsets)
         if any("Nigericin" in name for name in intruders.index):
             print(
                 "  Those include the nigericin + LPS arms, the canonical "

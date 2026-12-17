@@ -15,6 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from utils.results import describe_path  # noqa: E402
 from utils.config import load_config, repo_root  # noqa: E402
 from utils.data_loading import TREATMENT_COLUMNS, load_profiles  # noqa: E402
 from utils.labels import add_treatment_columns, summarize_labels  # noqa: E402
@@ -75,7 +76,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Held-out wells ({len(split.held_out)}): {', '.join(split.held_out)}")
 
     path = split.to_json(repo_root() / "config" / SPLIT_FILE_NAME)
-    print(f"\nWrote {path.relative_to(repo_root())}")
+    print(f"\nWrote {describe_path(path)}")
     print(
         "This split is a FIRST PASS. Change the labels in utils/labels.py or "
         "the seed, then re-run."
