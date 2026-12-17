@@ -1187,3 +1187,45 @@ def test_audit_flags_an_underpowered_cross_check(tmp_path, monkeypatch):
         settings={"time_step": 4, "n_timepoints": 18},
     )
     assert audit.describe(enough, wanted)[0] == "ok"
+
+
+def test_cross_checks_wire_their_flags_through_to_the_stamp():
+    """A flag that is parsed but never used is the bug to guard against.
+
+    Twice in this session a control was added that could not fire: a check
+    appending to a list under the wrong name, and n_timepoints written into
+    the rows rather than the settings stamp the audit reads. Both looked
+    present. Parsing --block-shuffles without passing it to the shuffle
+    loop, or without recording it, would fail the same way, and the symptom
+    would be gain figures that still move between runs for no visible
+    reason.
+
+    This is a static check on purpose: running the scripts takes minutes
+    each, which is why the earlier no-op controls survived.
+    """
+    from utils.config import repo_root
+
+    scripts = [
+        "channel_contribution",
+        "feature_family_contribution",
+        "intensity_across_channels",
+        "specification_sweep",
+    ]
+    directory = repo_root() / "4.predicting_cell_death_mode" / "scripts"
+    for name in scripts:
+        source = (directory / f"{name}.py").read_text()
+        assert "--block-shuffles" in source, f"{name} does not take the flag"
+        assert "range(_args.block_shuffles)" in source, (
+            f"{name} parses --block-shuffles but does not use it for the "
+            "shuffle loop, so the floor is averaged over a fixed count"
+        )
+        assert '"block_shuffles": _args.block_shuffles' in source, (
+            f"{name} does not record --block-shuffles in its settings "
+            "stamp, so a reader cannot tell how well the floor was "
+            "estimated"
+        )
+        # A hardcoded cutoff silently ignores the window in force.
+        assert "narrowed_timepoints(" in source, (
+            f"{name} must take its timepoints from narrowed_timepoints, "
+            "which bounds any narrowing by the configured window"
+        )

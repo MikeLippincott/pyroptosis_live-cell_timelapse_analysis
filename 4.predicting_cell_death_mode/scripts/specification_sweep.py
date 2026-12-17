@@ -69,6 +69,10 @@ _ap.add_argument("--max-timepoint", type=int, default=99,
                  help="Narrow to this timepoint; the configured window "
                       "still applies and bounds it.")
 _ap.add_argument("--time-step", type=int, default=8)
+_ap.add_argument("--block-shuffles", type=int, default=15,
+                 help="Block shuffles averaged for the grouping "
+                      "floor. At 3 the floor moved the gain "
+                      "figures by up to 0.1 between time steps.")
 _args = _ap.parse_args()
 
 def score(fr, fl):
@@ -97,7 +101,7 @@ for name, classes in CLASS_SETS.items():
         fl=sets[fs]; g=[]
         for t in times:
             at=lab.loc[lab.Metadata_Time==t]
-            sh=[shuffle_labels_by_block(at,100+r) for r in range(3)]
+            sh=[shuffle_labels_by_block(at,100+r) for r in range(_args.block_shuffles)]
             g.append(score(at,fl)-float(np.nanmean([score(s,fl) for s in sh])))
         acc=np.mean([score(lab.loc[lab.Metadata_Time==t],fl) for t in times])
         gains[fs]=np.array(g)
@@ -127,7 +131,7 @@ write_results(
         "max_timepoint": _args.max_timepoint,
         "time_step": _args.time_step,
         "n_timepoints": len(times),
-        "block_shuffles": 3,
+        "block_shuffles": _args.block_shuffles,
         "profile": "normalized",
     },
 )

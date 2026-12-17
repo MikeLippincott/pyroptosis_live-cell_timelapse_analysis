@@ -90,6 +90,10 @@ _ap.add_argument("--max-timepoint", type=int, default=69,
                       "module 1's proposed clean window; the configured "
                       "window still applies and bounds it.")
 _ap.add_argument("--time-step", type=int, default=4)
+_ap.add_argument("--block-shuffles", type=int, default=15,
+                 help="Block shuffles averaged for the grouping "
+                      "floor. At 3 the floor moved the gain "
+                      "figures by up to 0.1 between time steps.")
 _args = _ap.parse_args()
 times = narrowed_timepoints(config.window, lab.Metadata_Time.unique(),
                             _args.max_timepoint, _args.time_step)
@@ -101,7 +105,7 @@ for name, fl in FAMILIES.items():
     g=[];accs=[]
     for t in times:
         at=lab.loc[lab.Metadata_Time==t]
-        sh=[shuffle_labels_by_block(at,100+r) for r in range(3)]
+        sh=[shuffle_labels_by_block(at,100+r) for r in range(_args.block_shuffles)]
         a=score(at,fl); accs.append(a); g.append(a-float(np.mean([score(s,fl) for s in sh])))
     g=np.array(g); p=stats.wilcoxon(g,alternative="greater").pvalue
     print(f"  {name:<22}{len(fl):>5}{np.mean(accs):>8.3f}{np.mean(accs)-g.mean():>8.3f}{g.mean():>+8.3f}{(g>0).mean():>6.0%}{p:>8.3f}")
@@ -125,7 +129,7 @@ write_results(
     settings={
         "max_timepoint": _args.max_timepoint,
         "time_step": _args.time_step,
-        "block_shuffles": 3,
+        "block_shuffles": _args.block_shuffles,
         "n_timepoints": len(times),
         "classes": "pyroptosis vs control",
         "profile": "normalized",

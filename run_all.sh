@@ -17,6 +17,10 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 # The cross-checks refit per timepoint, so they take the coarse step under
 # --quick and a finer one otherwise.
 CHECK_STEP=4
+# Block shuffles averaged for each cross-check's grouping floor. At 3 the
+# floor moved the gain figures by up to 0.1 between time steps, which made
+# the second decimal of every reported gain meaningless.
+CHECK_SHUFFLES=15
 
 PYTHON=".venv/bin/python"
 if [ ! -x "$PYTHON" ]; then
@@ -36,6 +40,7 @@ if [ "${1:-}" = "--quick" ]; then
     QUICK=1
     TIME_STEP=48
     CHECK_STEP=16
+    CHECK_SHUFFLES=3
     NULL_REPEATS=5
     MAP_NULL=50
     echo "=============================================="
@@ -133,13 +138,14 @@ echo
 echo "--- cross-checks on the death-mode result ---"
 "$PYTHON" -W ignore 4.predicting_cell_death_mode/scripts/per_class_recall.py \
     --time-step "$CHECK_STEP"
-"$PYTHON" -W ignore 4.predicting_cell_death_mode/scripts/specification_sweep.py
+"$PYTHON" -W ignore 4.predicting_cell_death_mode/scripts/specification_sweep.py \
+    --block-shuffles "$CHECK_SHUFFLES"
 "$PYTHON" -W ignore 4.predicting_cell_death_mode/scripts/channel_contribution.py \
-    --time-step "$CHECK_STEP"
+    --time-step "$CHECK_STEP" --block-shuffles "$CHECK_SHUFFLES"
 "$PYTHON" -W ignore 4.predicting_cell_death_mode/scripts/intensity_across_channels.py \
-    --time-step "$CHECK_STEP"
+    --time-step "$CHECK_STEP" --block-shuffles "$CHECK_SHUFFLES"
 "$PYTHON" -W ignore 4.predicting_cell_death_mode/scripts/feature_family_contribution.py \
-    --time-step "$CHECK_STEP"
+    --time-step "$CHECK_STEP" --block-shuffles "$CHECK_SHUFFLES"
 "$PYTHON" -W ignore 4.predicting_cell_death_mode/scripts/intensity_direction.py
 "$PYTHON" -W ignore 3.compare_sytox_to_CL/scripts/reconcile_with_module4.py
 
