@@ -21,7 +21,7 @@ backwards:
 | --- | --- | --- |
 | UM5856 10 | apoptosis | 100% |
 | **UM5856 10 + MCC950 10** | **pyroptosis** | **100%** |
-| UM5856 3 | pyroptosis | 100% |
+| UM5856 3 | pyroptosis | 92% |
 
 MCC950 inhibits NLRP3, so adding it should move a call **away** from
 pyroptosis, not toward it. The model does the opposite with complete
@@ -35,7 +35,7 @@ the clearest demonstration of that distinction in the repository. The
 three-class call remains the one reported.
 
 SYTOX is worse on the same test: it calls UM5856 3 + MCC950 pyroptosis at
-58% agreement, which the script flags UNSTABLE.
+83% agreement, which the script flags UNSTABLE at its 0.9 threshold.
 
 ## Purpose
 
@@ -98,10 +98,10 @@ A model that never saw these compounds, mean predicted probability:
 
 | Compound | HCI call | SYTOX call |
 | --- | --- | --- |
-| UM5856 10 uM | pyroptosis 0.55 | apoptosis 0.63 |
-| UM5856 3 uM | pyroptosis 0.50 | apoptosis 0.48 |
-| UM5856 10 + MCC950 | control 0.87 | control 0.58 |
-| UM5856 3 + MCC950 | control 0.87 | control 0.68 |
+| UM5856 10 uM | pyroptosis 0.49 | apoptosis 0.67 |
+| UM5856 3 uM | pyroptosis 0.48 | apoptosis 0.53 |
+| UM5856 10 + MCC950 | control 0.91 | control 0.59 |
+| UM5856 3 + MCC950 | control 0.90 | control 0.70 |
 | Flagellin 1 / 0.1 uM | control 0.80 / 0.81 | control 0.67 / 0.60 |
 | Thapsigargin 1 uM | control 0.75 | control 0.66 |
 

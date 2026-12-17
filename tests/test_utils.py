@@ -3354,3 +3354,251 @@ def test_the_two_class_table_matches_its_file():
                     f"the two-class table states a {name} of {stated:.3f} "
                     f"for {window} {label} but the file gives {actual:.3f}"
                 )
+
+
+def test_the_forced_two_way_call_table_matches_its_file():
+    """The table behind the MCC950-is-backwards argument.
+
+    This one carries an argument rather than a result: the forced
+    pyroptosis-or-apoptosis call puts UM5856 + MCC950 in the pyroptosis
+    bucket at full agreement, which an NLRP3 inhibitor should not do, and
+    the section uses that to show agreement measures stability rather than
+    correctness. A wrong agreement figure there weakens a real point.
+
+    Two were wrong when this was written: UM5856 3 was quoted at 100% when
+    the file says 91.7%, and SYTOX's UM5856 3 + MCC950 at 58% when the
+    file says 83.3%. The calls themselves, and the UNSTABLE flag at the
+    script's 0.9 threshold, were right.
+    """
+    import re
+
+    from utils.config import repo_root
+    from utils.results import read_results
+
+    path = (
+        repo_root()
+        / "4.predicting_cell_death_mode"
+        / "results"
+        / "held_out_specification.parquet"
+    )
+    if not path.is_file():
+        pytest.skip("the forced-call check has not been run")
+    frame = read_results(path)
+    hci = frame[frame["feature_set"] == "hci"].set_index("compound")
+    readme = (
+        repo_root() / "4.predicting_cell_death_mode" / "README.md"
+    ).read_text()
+
+    labels = {
+        "UM5856_10": "UM5856 10",
+        "UM5856_10+MCC950_10": "UM5856 10 + MCC950 10",
+        "UM5856_3": "UM5856 3",
+    }
+    for key, label in labels.items():
+        assert key in hci.index, (
+            f"held_out_specification.parquet has no hci row for {key}"
+        )
+        row = re.search(
+            rf"^\| \*{{0,2}}{re.escape(label)}\*{{0,2}} \| "
+            rf"\*{{0,2}}(\w+)\*{{0,2}} \| \*{{0,2}}(\d+)%\*{{0,2}} \|",
+            readme,
+            re.MULTILINE,
+        )
+        assert row, f"module 4's README has no forced-call row for '{label}'"
+        assert row.group(1) == hci.loc[key, "call"], (
+            f"the forced-call table says '{label}' is called "
+            f"{row.group(1)}, the file says {hci.loc[key, 'call']}"
+        )
+        stated = int(row.group(2))
+        actual = round(float(hci.loc[key, "agreement"]) * 100)
+        assert stated == actual, (
+            f"the forced-call table states {stated}% agreement for "
+            f"'{label}' but the file gives {actual}%"
+        )
+
+    # The SYTOX sentence beneath the table, scoped to the sentence rather
+    # than the file, which is the mistake three earlier assertions made.
+    sytox = frame[frame["feature_set"] == "single_marker"].set_index("compound")
+    key = "UM5856_3+MCC950_10"
+    if key in sytox.index:
+        # \s+ rather than a space: the sentence wraps between "at" and the
+        # percentage, so a literal space never matched and this assertion
+        # was dead. It was never exercised because the row check above it
+        # failed first.
+        sentence = re.search(
+            r"calls UM5856 3 \+ MCC950 (\w+)\s+at\s+(\d+)%\s+agreement",
+            readme,
+        )
+        assert sentence, (
+            "module 4's README no longer carries the SYTOX forced-call "
+            "sentence"
+        )
+        assert sentence.group(1) == sytox.loc[key, "call"], (
+            f"the SYTOX sentence says {sentence.group(1)}, the file says "
+            f"{sytox.loc[key, 'call']}"
+        )
+        actual = round(float(sytox.loc[key, "agreement"]) * 100)
+        assert int(sentence.group(2)) == actual, (
+            f"the SYTOX sentence states {sentence.group(2)}% agreement but "
+            f"the file gives {actual}%"
+        )
+
+
+def test_the_early_gain_above_floor_table_matches_its_file():
+    """Thirteen cells, every one of them uncovered until now.
+
+    This is the table the floor-corrected claim rests on: HCI gains +0.092
+    above its own grouping floor early, SYTOX sits 0.054 BELOW its floor,
+    and the +0.146 difference quoted beneath it is those two subtracted.
+    It is also the table whose sweep I ran against a red suite and read as
+    fully covered, when in fact nothing touched it.
+
+    The p-values are recomputed the way the module computes them, a
+    one-sided Wilcoxon over the per-timepoint differences, rather than
+    being taken on trust.
+    """
+    import re
+
+    from scipy import stats
+
+    from utils.config import repo_root
+    from utils.results import read_results
+
+    path = (
+        repo_root()
+        / "4.predicting_cell_death_mode"
+        / "results"
+        / "death_mode_over_time.parquet"
+    )
+    if not path.is_file():
+        pytest.skip("the headline results file has not been generated yet")
+    frame = read_results(path)
+    early = frame[frame["Metadata_Time"] < 100]
+    readme = (repo_root() / "README.md").read_text()
+
+    start = readme.find(
+        "| Feature set | Real | Grouping floor | Gain | Above floor | p |"
+    )
+    assert start != -1, (
+        "the main README no longer carries the early gain-above-floor table"
+    )
+    section = readme[start : start + 600]
+
+    labels = {
+        "HCI": "hci",
+        "HCI + SYTOX": "hci_and_single_marker",
+        "shape": "shape",
+        "SYTOX": "single_marker",
+    }
+    for label, feature_set in labels.items():
+        subset = early[early["feature_set"] == feature_set]
+        assert not subset.empty, (
+            f"death_mode_over_time.parquet has no early {feature_set} rows"
+        )
+        row = re.search(
+            rf"^\| {re.escape(label)} \| ([\d.]+) \| ([\d.]+) \| "
+            rf"\*{{0,2}}([+-][\d.]+)\*{{0,2}} \| (\d+)%[^|]*\| ([\d.]+) \|",
+            section,
+            re.MULTILINE,
+        )
+        assert row, (
+            f"the early gain table has no row for '{label}'"
+        )
+        real = subset["balanced_accuracy"].mean()
+        floor = subset["block_accuracy"].mean()
+        difference = subset["balanced_accuracy"] - subset["block_accuracy"]
+        p_value = stats.wilcoxon(difference, alternative="greater").pvalue
+
+        for name, stated, actual, tolerance in (
+            ("accuracy", float(row.group(1)), real, 0.002),
+            ("floor", float(row.group(2)), floor, 0.002),
+            ("gain", float(row.group(3)), real - floor, 0.002),
+            (
+                "share above floor",
+                float(row.group(4)) / 100,
+                float((difference > 0).mean()),
+                0.01,
+            ),
+            ("p", float(row.group(5)), float(p_value), 0.005),
+        ):
+            assert abs(stated - actual) < tolerance, (
+                f"the early gain table states a {name} of {stated} for "
+                f"'{label}' but the file gives {actual:.4f}"
+            )
+
+
+def test_the_held_out_compound_probabilities_match_their_file():
+    """Eight probabilities, every one of them stale when checked.
+
+    The table reports what a three-class model trained without these
+    compounds predicts for them. Each call was right and each probability
+    was wrong: 0.55, 0.63, 0.50, 0.48, 0.87, 0.58, 0.87 and 0.68 against a
+    file giving 0.49, 0.67, 0.48, 0.53, 0.91, 0.59, 0.90 and 0.70.
+
+    This table carries the section's point, that MCC950 moves the call to
+    control when control is available, against the forced two-way call
+    above it that has nowhere to put a quiet well. The calls carried that
+    point correctly throughout; only the confidence figures had drifted.
+    """
+    import re
+
+    from utils.config import repo_root
+    from utils.results import read_json_results
+
+    path = (
+        repo_root()
+        / "4.predicting_cell_death_mode"
+        / "results"
+        / "death_mode_results.json"
+    )
+    if not path.is_file():
+        pytest.skip("module 4 has not been run")
+    results = read_json_results(path)
+    readme = (
+        repo_root() / "4.predicting_cell_death_mode" / "README.md"
+    ).read_text()
+
+    rows = {
+        "UM5856 10 uM": "UM5856_10",
+        "UM5856 3 uM": "UM5856_3",
+        "UM5856 10 + MCC950": "UM5856_10+MCC950_10",
+        "UM5856 3 + MCC950": "UM5856_3+MCC950_10",
+    }
+    for label, compound in rows.items():
+        row = re.search(
+            rf"^\| {re.escape(label)} \| (\w+) ([\d.]+) \| (\w+) ([\d.]+) \|",
+            readme,
+            re.MULTILINE,
+        )
+        assert row, (
+            f"module 4's README has no held-out probability row for "
+            f"'{label}'"
+        )
+        for group, feature_set, which in (
+            (0, "hci", "HCI"),
+            (2, "single_marker", "SYTOX"),
+        ):
+            predictions = results[feature_set].get("held_out_predictions")
+            if not predictions:
+                continue
+            probabilities = {
+                label_name: values[compound]
+                for label_name, values in predictions.items()
+                if compound in values
+            }
+            assert probabilities, (
+                f"death_mode_results.json has no {feature_set} prediction "
+                f"for {compound}"
+            )
+            top = max(probabilities, key=probabilities.get)
+            stated_call = row.group(group + 1)
+            stated_p = float(row.group(group + 2))
+            assert stated_call == top, (
+                f"'{label}' is reported as a {which} {stated_call} call, "
+                f"but the file's highest probability is {top}"
+            )
+            assert abs(stated_p - probabilities[top]) < 0.005, (
+                f"'{label}' is reported with a {which} probability of "
+                f"{stated_p}, but the file gives "
+                f"{probabilities[top]:.3f}"
+            )

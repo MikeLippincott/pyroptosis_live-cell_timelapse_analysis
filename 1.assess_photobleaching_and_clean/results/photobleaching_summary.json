@@ -3,7 +3,7 @@
     "window_start": 1,
     "window_end": 288,
     "window_source": "default (no photobleaching assessment yet)",
-    "written_at": "2026-12-17T01:16:08",
+    "written_at": "2026-12-17T04:28:35",
     "settings": {
       "profile": "normalized",
       "reads_whole_timelapse": true
