@@ -1,5 +1,14 @@
 # Module 4: predicting the death mode
 
+
+## Timepoints are 10 minutes apart
+
+Confirmed from the acquisition protocol, so the headline reads in real time:
+**HCI reaches a balanced accuracy of 0.8 at 8.2 hours and SYTOX at 14.8
+hours, a lead of 6.7 hours.** The early window of timepoints below 100 is
+the first 16.7 hours of a 48-hour run, and module 1's proposed clean window
+of timepoints 1 to 69 is the first 11.5 hours.
+
 ## Purpose
 
 SYTOX reports only that a membrane broke. It cannot say HOW a cell died. If
@@ -32,7 +41,7 @@ python scripts/test_plate_position.py
 
 Scored one timepoint at a time, leave-one-well-out over 16 labelled wells:
 
-| Feature set | Early (tp<100) | Late (tp>=100) | First reaches 0.8 |
+| Feature set | Early (<16.7 h) | Late (>=16.7 h) | First reaches 0.8 |
 | --- | --- | --- | --- |
 | HCI | 0.744 | 0.902 | tp 49 |
 | SYTOX | 0.517 | 0.873 | tp 89 |

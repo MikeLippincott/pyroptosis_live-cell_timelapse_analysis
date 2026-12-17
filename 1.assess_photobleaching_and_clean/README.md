@@ -30,14 +30,15 @@ module, so a person decides it after reading the report and the figure.
 Measured in the control wells, in standard-deviation units. The profiles are
 standardized, so a percent change is meaningless: the baseline sits near zero.
 
-| Channel | Control drift | Drift starts | R2 |
-| --- | --- | --- | --- |
-| CL488 | rose 1.64 SD | tp 70 | 0.96 |
-| CL640 | fell 1.27 SD | tp 88 | 0.84 |
-| NucleoLive | fell 0.58 SD | tp 169 | 0.92 |
-| SYTOX Green | rose 0.60 SD | tp 174 | 0.73 |
+| Channel | Control drift | Drift starts | hours in | R2 |
+| --- | --- | --- | --- | --- |
+| CL488 | rose 1.64 SD | tp 70 | **11.7 h** | 0.96 |
+| CL640 | fell 1.27 SD | tp 88 | 14.7 h | 0.84 |
+| NucleoLive | fell 0.58 SD | tp 169 | 28.2 h | 0.92 |
+| SYTOX Green | rose 0.60 SD | tp 174 | 29.0 h | 0.73 |
 
-Control cell count rises 75% (365 to 638 per field of view).
+Control cell count rises 75% (365 to 638 per field of view) across the
+48-hour run.
 
 Three readings worth holding together:
 
@@ -51,10 +52,27 @@ Three readings worth holding together:
 
 ## The proposed window, and why it is not applied
 
-The script proposes timepoints 1 to 69, ending just before the earliest
-control drift. That cuts 76% of the data, and it removes most of the window
-where module 2 and module 4 find their results. It is a proposal for a
-person to accept or reject, so nothing is written without `--write-window`.
+The script proposes timepoints 1 to 69, which at the confirmed interval of
+10 minutes per frame is **the first 11.5 hours of a 48-hour run**. It ends
+just before the earliest control drift.
+
+That cuts 76% of the data, and it removes most of the window where module 2
+and module 4 find their results. It is a proposal for a person to accept or
+reject, so nothing is written without `--write-window`.
+
+**What the decision costs, now that it can be stated in hours.** HCI reaches
+a balanced accuracy of 0.8 at timepoint 49, which is 8.2 hours, inside the
+proposed window. SYTOX does not reach it until timepoint 89, 14.8 hours,
+which is outside. So the window keeps the point where HCI becomes usable
+and excludes the point where SYTOX catches up. That is favourable to the
+hypothesis, which is a reason to be careful about it rather than a reason to
+apply it: the cut was chosen from control drift, not from the result, but
+it lands where the result lives.
+
+Module 4's own re-run inside this window is in
+`death_mode_window69.parquet`, and it holds: HCI +0.079 above its floor,
+SYTOX -0.094, with shape's contribution collapsing, which is what the
+crowding confound predicts.
 
 ## Open questions
 
@@ -62,5 +80,7 @@ person to accept or reject, so nothing is written without `--write-window`.
   rise is more likely crowding or biology, so cutting the window at CL488's
   onset may be far too aggressive.
 * Should each channel get its own window instead of one shared cut?
-* The imaging interval is unconfirmed, so every timepoint here is a frame
-  number, not a time.
+* ~~The imaging interval is unconfirmed~~ **Resolved.** The acquisition
+  protocol states `Interval="PT10M"` and `Iteration="288"`, so frames are
+  10 minutes apart and the run is 48 hours. See the root README. Every
+  timepoint above now carries its hour.

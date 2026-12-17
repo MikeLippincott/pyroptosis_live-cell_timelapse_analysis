@@ -1,6 +1,31 @@
 # Module 3: onset timing, SYTOX versus HCI
 
-## Purpose
+## Timepoints are 10 minutes apart
+
+Confirmed from the acquisition protocol after this module was written, so
+every timepoint below converts: **timepoint n is n/6 hours in**, and the run
+is 48 hours.
+
+That settles what this module deliberately left open. It counted SYTOX
+departure calls at timepoint 10 or earlier without judging them, because the
+interval was unknown. **Timepoint 2 is 20 minutes after imaging starts and
+timepoint 10 is 1.7 hours.** A SYTOX departure 20 minutes in is not
+pyroptotic death, so those early calls are noise, which is what the
+false-positive counts already implied.
+
+In hours, the departure summary reads:
+
+| Readout | earliest | median | calls within 1.7 h |
+| --- | --- | --- | --- |
+| HCI | 1.0 h (tp 6) | **6.7 h** (tp 40) | 5 |
+| SYTOX | **0.3 h** (tp 2) | 3.0 h (tp 18) | 12 |
+
+SYTOX fires earlier and three times as often inside the first 1.7 hours,
+while also carrying three times the false-positive rate in conditions
+module 4 independently calls control. Firing early in a quiet well is not
+detecting sooner.
+
+Purpose
 
 Module 2 averages a curve over treatments. This module asks the same
 question per well: at which timepoint does each readout first see a well
