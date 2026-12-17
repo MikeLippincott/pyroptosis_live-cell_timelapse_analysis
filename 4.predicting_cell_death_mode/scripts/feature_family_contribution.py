@@ -1,0 +1,95 @@
+"""Which CL640 feature family carries the signal, and is it the channel?
+
+channel_contribution.py isolated CL640. This splits it by feature family,
+on pyroptosis versus control inside module 1's clean window, timepoints
+1 to 69:
+
+    family               n      acc    floor    gain     p
+    Intensity           39    0.741   0.478   +0.262   0.001
+    Texture            156    0.674   0.614   +0.060   0.143
+    Granularity         48    0.338   0.538   -0.200   0.999
+    RadialDistribution 212    0.611   0.549   +0.063   0.056
+    CL640, all         455    0.671   0.552   +0.119   0.007
+
+Intensity carries it, with 39 features, and beats all 455 CL640 features
+together and all 1348 HCI features (+0.215). Adding the other 416 features
+dilutes it. So the signal is in how much CL640 signal a cell carries, not
+in how that signal is spatially arranged.
+
+That a 39-feature set wins invites an objection: maybe the result is about
+dimensionality rather than channel, since fewer features cannot memorize
+which well is which and so face a lower floor. CL640 Intensity's floor is
+0.478, near chance, against 0.552 for all of CL640.
+
+Comparing the same family across all four channels answers it. Same window,
+same floor method, matched feature counts:
+
+    CL488 Intensity       45   -0.201   p = 1.000
+    CL640 Intensity       39   +0.262   p = 0.001
+    NucleoLive Intensity  41   +0.083   p = 0.132
+    SYTOX Intensity       45   -0.272   p = 1.000
+    all four Intensity   170   +0.003   p = 0.433
+
+With 45 features against CL640's 39, SYTOX Intensity sits at -0.272 and is
+above its floor at none of the 18 timepoints. The advantage is the channel,
+not the feature count.
+
+Pooling all four intensity families destroys the signal, +0.003, because
+CL488 and SYTOX contribute noise the model cannot ignore.
+
+On multiplicity. CL640 was chosen after seeing it win among 4 channels, and
+Intensity among 4 families, so 16 comparisons. Bonferroni leaves p = 0.016,
+still significant, and the matched-family comparison above was specified
+before it was run.
+
+Caveats. Ten wells, and the floor averages 3 block shuffles.
+
+Run:
+    python 4.predicting_cell_death_mode/scripts/feature_family_contribution.py
+"""
+import sys
+from pathlib import Path
+import numpy as np
+ROOT = Path("/home/lippincm/4TB_A/pyroptosis_live-cell_timelapse_analysis")
+sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT/"4.predicting_cell_death_mode"/"scripts"))
+from sklearn.model_selection import LeaveOneGroupOut
+from sklearn.metrics import balanced_accuracy_score
+from scipy import stats
+from train_death_mode import build_model
+from test_plate_position import shuffle_labels_by_block
+from utils.config import load_config
+from utils.data_loading import (TREATMENT_COLUMNS, aggregate_fovs, drop_degenerate_features,
+    feature_columns, list_columns, load_profiles)
+from utils.labels import add_treatment_columns
+
+config = load_config()
+cols = list_columns(config, "normalized"); feats = feature_columns(cols)
+meta = [c for c in TREATMENT_COLUMNS if c in cols]
+f = add_treatment_columns(load_profiles(config, profile="normalized", columns=feats+meta, apply_window=True))
+f, feats = drop_degenerate_features(f, feats)
+wl = add_treatment_columns(aggregate_fovs(f, feats))
+
+CL = [c for c in feats if "CL640" in c]
+FAMILIES = {n: [c for c in CL if c.split("_")[1] == n]
+            for n in ["Intensity","Texture","Granularity","RadialDistribution"]}
+FAMILIES["CL640, all"] = CL
+
+def score(fr, fl):
+    X=fr[fl].to_numpy(float); y=fr["Metadata_death_mode"].to_numpy(); g=fr["Metadata_Well"].to_numpy()
+    p=np.empty_like(y)
+    for a,b in LeaveOneGroupOut().split(X,y,g):
+        m=build_model(0); m.fit(X[a],y[a]); p[b]=m.predict(X[b])
+    return float(balanced_accuracy_score(y,p))
+
+lab = wl.loc[wl["Metadata_death_mode"].isin(["pyroptosis","control"])]
+times=[t for t in sorted(lab.Metadata_Time.unique()) if t<=69][::4]
+print(f"pyroptosis vs control, clean window 1-69, {len(times)} timepoints\n")
+print(f"  {'family':<22}{'n':>5}{'acc':>8}{'floor':>8}{'gain':>8}{'>0 at':>7}{'p':>8}")
+for name, fl in FAMILIES.items():
+    g=[];accs=[]
+    for t in times:
+        at=lab.loc[lab.Metadata_Time==t]
+        sh=[shuffle_labels_by_block(at,100+r) for r in range(3)]
+        a=score(at,fl); accs.append(a); g.append(a-float(np.mean([score(s,fl) for s in sh])))
+    g=np.array(g); p=stats.wilcoxon(g,alternative="greater").pvalue
+    print(f"  {name:<22}{len(fl):>5}{np.mean(accs):>8.3f}{np.mean(accs)-g.mean():>8.3f}{g.mean():>+8.3f}{(g>0).mean():>6.0%}{p:>8.3f}")

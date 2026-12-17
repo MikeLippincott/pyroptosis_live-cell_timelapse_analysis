@@ -86,6 +86,48 @@ and checking it against the dye's documented behaviour is the obvious next
 move.** If it tracks membrane permeabilization, the mechanism and the
 statistics agree.
 
+### And within CL640: intensity, 39 features
+
+`feature_family_contribution.py` splits CL640 by feature family, same
+window, same comparison:
+
+| Family | features | gain | p |
+| --- | --- | --- | --- |
+| **Intensity** | 39 | **+0.262** | **0.001** |
+| Texture | 156 | +0.060 | 0.143 |
+| Granularity | 48 | -0.200 | 0.999 |
+| RadialDistribution | 212 | +0.063 | 0.056 |
+| CL640, all | 455 | +0.119 | 0.007 |
+
+**39 intensity features beat all 455 CL640 features and all 1348 HCI
+features.** Adding the other 416 dilutes the signal. So it lies in how much
+CL640 signal a cell carries, not how that signal is spatially arranged.
+
+#### The matched control, which is the strongest test here
+
+A 39-feature winner invites the objection that this is dimensionality, not
+channel: fewer features cannot memorize which well is which, so they face a
+lower floor. Holding the family fixed and varying only the channel settles
+it. `intensity_across_channels.py`:
+
+| Intensity features of | n | gain | above floor at | p |
+| --- | --- | --- | --- | --- |
+| CL488 | 45 | -0.201 | 11% | 1.000 |
+| **CL640** | 39 | **+0.262** | 78% | **0.001** |
+| NucleoLive | 41 | +0.083 | 67% | 0.132 |
+| **SYTOX** | 45 | **-0.272** | **0%** | 1.000 |
+| all four pooled | 170 | +0.003 | 56% | 0.433 |
+
+**With MORE features than CL640, SYTOX intensity is above its floor at none
+of the 18 timepoints.** The advantage is the channel, not the feature count.
+
+Pooling all four destroys the signal, +0.003, because CL488 and SYTOX
+contribute noise the model cannot ignore.
+
+On multiplicity: CL640 was picked after seeing it win among 4 channels and
+Intensity among 4 families, so 16 comparisons. Bonferroni leaves p = 0.016.
+The matched comparison above was specified before it was run.
+
 ### The general form of the comparison Comparing pyroptosis against apoptosis, where both
 conditions sit in adjacent plate blocks so the layout helps each equally,
 HCI gains +0.082 above its own grouping floor early against SYTOX's +0.028,

@@ -201,6 +201,21 @@ Over the wider early window shape reaches +0.181 and the picture is
 ambiguous; inside the clean window it collapses, which the +74.6% control
 crowding predicts.
 
+## Within CL640: intensity, and the matched control
+
+`feature_family_contribution.py`: CL640 Intensity, 39 features, +0.262
+(p = 0.001), beating all 455 CL640 features (+0.119) and all 1348 HCI
+features (+0.215). Texture +0.060, RadialDistribution +0.063, Granularity
+-0.200.
+
+`intensity_across_channels.py` holds the family fixed: CL640 +0.262
+(p = 0.001), NucleoLive +0.083, CL488 -0.201, **SYTOX -0.272, above its
+floor at none of 18 timepoints, with 45 features against CL640's 39**. The
+advantage is the channel, not the feature count. Pooling all four gives
++0.003.
+
+16 comparisons were made to reach this; Bonferroni leaves p = 0.016.
+
 ## The caution that matters most
 
 The absolute accuracies are inflated by the plate layout, and the inflation
