@@ -4439,3 +4439,100 @@ def test_the_stated_split_shape_matches_the_split_file():
         "the README's paragraph about a single control test well is no "
         f"longer true: the split has {counts['test'][0]}"
     )
+
+
+def test_the_quiet_against_active_separation_is_reproducible():
+    """A statistic no script computed, recovered and pinned.
+
+    The main README's sharpest caveat about module 2 rests on one
+    parenthesis: the averages do separate, 0.330 against 0.633 at
+    p = 0.0093, but the ranking fails where the hypothesis lives. No script
+    produces those three numbers and no results file holds them, so they
+    were unverifiable and unpinnable at once, like the floor-noise table
+    before its script learned to write.
+
+    They turn out to be exactly reproducible. The quiet group is the five
+    treatments module 2's table marks 'yes' and the active group is the
+    other eight, which recovers 0.3298, 0.6332 and 0.0093 to every digit
+    quoted. So the split is taken from that column rather than written
+    down here: changing a yes to a no moves both means, and the test says
+    so instead of silently agreeing.
+    """
+    import re
+
+    import pandas as pd
+    from scipy.stats import mannwhitneyu
+
+    from utils.config import repo_root
+
+    root = repo_root()
+    path = root / "2.EDA" / "results" / "map_over_time.parquet"
+    if not path.is_file():
+        pytest.skip("the mAP results file has not been generated yet")
+    frame = pd.read_parquet(path)
+    per_treatment = (
+        frame[frame["feature_set"] == "hci"]
+        .groupby("Metadata_treatment")["mean_average_precision"]
+        .mean()
+    )
+
+    table = (root / "2.EDA" / "README.md").read_text()
+    section = table[table.find("| Treatment | mAP | quiet? |") :][:700]
+    marked = re.findall(
+        r"^\| \*{0,2}([A-Za-z][^|*]*?)\*{0,2} \| \*{0,2}[\d.]+\*{0,2} \| "
+        r"(yes|no) \|",
+        section,
+        re.MULTILINE,
+    )
+    assert marked, "module 2's mAP table has no quiet? column to read"
+
+    def normalise(name):
+        return re.sub(r"[^a-z0-9]", "", name.lower())
+
+    available = {normalise(t): t for t in per_treatment.index}
+    quiet = []
+    for name, verdict in marked:
+        if verdict != "yes":
+            continue
+        matches = [v for k, v in available.items()
+                   if k.startswith(normalise(name))]
+        assert len(matches) == 1, (
+            f"'{name.strip()}' matches {len(matches)} treatments"
+        )
+        quiet.append(matches[0])
+    assert len(quiet) == 5, (
+        f"module 2's table marks {len(quiet)} treatments quiet; the "
+        "separation statistic in the main README was computed over 5"
+    )
+    active = [t for t in per_treatment.index if t not in quiet]
+
+    readme = (root / "README.md").read_text()
+    stated = re.search(
+        r"\(([\d.]+) against ([\d.]+), p = ([\d.]+)\)", readme
+    )
+    assert stated, (
+        "the main README no longer states the quiet-against-active "
+        "separation as '(x against y, p = z)'"
+    )
+    for name, said, actual in (
+        ("quiet mean", float(stated.group(1)),
+         float(per_treatment[quiet].mean())),
+        ("active mean", float(stated.group(2)),
+         float(per_treatment[active].mean())),
+        (
+            "p value",
+            float(stated.group(3)),
+            float(
+                mannwhitneyu(
+                    per_treatment[active],
+                    per_treatment[quiet],
+                    alternative="greater",
+                ).pvalue
+            ),
+        ),
+    ):
+        assert abs(said - actual) < 0.0006, (
+            f"the README gives a {name} of {said} for the "
+            f"quiet-against-active separation, but the file gives "
+            f"{actual:.4f}"
+        )
