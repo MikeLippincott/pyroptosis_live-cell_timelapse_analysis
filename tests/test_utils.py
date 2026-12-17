@@ -2584,3 +2584,61 @@ def test_no_script_uses_a_name_it_never_defines():
         "a crash waiting for the line to run; the second is usually debris "
         f"left by a refactor:\n{finished.stdout}"
     )
+
+
+def test_the_quoted_onset_lead_p_values_match_their_files():
+    """Module 3's lead p-values are recomputed, not stored, so check them.
+
+    The Wilcoxon over the HCI-minus-SYTOX lead is computed in
+    onset_timing's main, printed, and never written down. That is
+    defensible, unlike the held-out table that had no file at all: the
+    lead column it is computed from IS stored, so the statistic is
+    recomputable and the README can be pinned to a recomputation.
+
+    This catches the README drifting from its data, which is what
+    quoting an unstored number risks.
+    """
+    import re
+
+    from scipy import stats
+
+    from utils.config import repo_root
+    from utils.results import read_results
+
+    readme = (repo_root() / "3.compare_sytox_to_CL" / "README.md").read_text()
+
+    for label, filename in (
+        ("Euclidean", "onset_timing_euclidean.parquet"),
+        ("cosine", "onset_timing.parquet"),
+    ):
+        path = repo_root() / "3.compare_sytox_to_CL" / "results" / filename
+        if not path.is_file():
+            continue
+        frame = read_results(path)
+        paired = frame.dropna(subset=["onset_hci", "onset_sytox"])
+        if "Metadata_treatment" in paired:
+            paired = paired[paired["Metadata_treatment"] != "DMSO"]
+        if len(paired) < 6:
+            continue
+        p_value = stats.wilcoxon(paired["lead"], alternative="greater").pvalue
+
+        row = next(
+            (
+                line
+                for line in readme.splitlines()
+                if line.strip().startswith(f"| {label}")
+            ),
+            None,
+        )
+        assert row is not None, (
+            f"module 3's README has no {label} row, so its quoted lead "
+            "p-value cannot be checked against the file"
+        )
+        match = re.search(r"p\s*=\s*([0-9.]+)", row)
+        assert match, f"the {label} row quotes no p-value: {row}"
+        quoted = float(match.group(1))
+        assert abs(quoted - p_value) < 0.01, (
+            f"module 3's README quotes p = {quoted} for the {label} lead "
+            f"test, but {filename} gives {p_value:.3g}. One of the two "
+            "moved without the other"
+        )
