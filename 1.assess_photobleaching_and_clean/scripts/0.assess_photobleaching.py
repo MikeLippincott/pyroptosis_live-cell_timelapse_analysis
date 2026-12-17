@@ -50,7 +50,7 @@ figures_dir.mkdir(exist_ok=True)
 
 BASELINE_TP = 10
 PERSIST = 6
-THRESHOLDS = (0.25, 0.5, 1.0)
+THRESHOLDS = (0.1, 0.25, 0.5, 1.0)
 PRIMARY_THRESHOLD = 0.5
 window = load_window(root_dir)
 

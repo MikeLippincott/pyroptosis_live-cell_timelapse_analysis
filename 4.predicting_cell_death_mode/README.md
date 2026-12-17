@@ -3,7 +3,7 @@
 Can a well's death mode (apoptosis, pyroptosis, control) be called from HCI features, from SYTOX Green, or from both, and how soon?
 
 **Null hypothesis.** HCI features and single-marker live/dead (SYTOX) features determine a well's death mode equally well.
-**Unit of analysis.** The well (6 apoptosis = Staurosporin, 6 pyroptosis = Nigericin+LPS, 4 control = DMSO), 288 timepoints (10 min each, nominal). Whole wells are always held out.
+**Unit of analysis.** The well (6 apoptosis = Staurosporine, 6 pyroptosis = Nigericin+LPS, 4 control = DMSO), 288 timepoints (10 min each, nominal). Whole wells are always held out.
 
 ## Notebooks (run in order; the R notebook only draws)
 

@@ -164,7 +164,7 @@ d <- per_class_recall_over_time
 d$hours <- (d$time - 1) / 6
 d$feature_set <- factor(d$feature_set, set_levels, set_labels)
 d$method <- method_of(as.character(d$feature_set)); d$method <- ifelse(grepl("SYTOX", d$feature_set), "SYTOX Green", ifelse(grepl("NucleoLive", d$feature_set), "NucleoLive", "HCI (3 stains)"))
-d$true <- factor(d$true, c("pyroptosis", "apoptosis", "control"), c("Nigericin+LPS (pyroptosis)", "Staurosporin (apoptosis)", "DMSO (control)"))
+d$true <- factor(d$true, c("pyroptosis", "apoptosis", "control"), c("Nigericin+LPS (pyroptosis)", "Staurosporine (apoptosis)", "DMSO (control)"))
 width <- 12; height <- 6.5; dpi <- 600
 options(repr.plot.width = width, repr.plot.height = height, repr.plot.res = dpi)
 p <- (
@@ -261,7 +261,7 @@ print(p)
 d <- dynestyx_group_timing %>% filter(metric == "t_knee")
 d$feature_set <- factor(d$feature_set, rev(set_levels), rev(set_labels))
 d$model <- factor(d$model, c("ode", "sde"), c("deterministic ODE", "ODE + process noise"))
-d$treatment_class <- factor(d$treatment_class, c("pyroptosis", "apoptosis"), c("Nigericin+LPS (pyroptosis)", "Staurosporin (apoptosis)"))
+d$treatment_class <- factor(d$treatment_class, c("pyroptosis", "apoptosis"), c("Nigericin+LPS (pyroptosis)", "Staurosporine (apoptosis)"))
 width <- 11; height <- 4.5; dpi <- 600
 options(repr.plot.width = width, repr.plot.height = height, repr.plot.res = dpi)
 p <- (

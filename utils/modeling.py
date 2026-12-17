@@ -15,7 +15,6 @@ from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import StratifiedGroupKFold
 from sklearn.pipeline import make_pipeline
-from sklearn.preprocessing import StandardScaler
 
 # How the regularization strength was fixed. ANALYSIS_PLAN.md section 8.2 proposes a grid (C in 0.01-10, l1_ratio 0.1-0.9). With
 # 12-16 independent wells a nested search would leave 4-5 training wells per inner fold, so one configuration is fixed and the
@@ -37,16 +36,15 @@ def make_model(
     seed: int = SEED,
     max_iter: int = 10000,
 ):
-    """Median imputation -> standardization -> elastic-net logistic regression.
+    """Median imputation -> elastic-net logistic regression (using upstream-normalized features).
 
     scikit-learn >= 1.10 replaced ``penalty`` and ``C`` by ``alpha`` and ``l1_ratio``. The objective is
     ``mean log-loss + alpha * (l1_ratio * |w|_1 + 0.5 * (1 - l1_ratio) * |w|_2^2) / n``, so ``alpha = 1 / C`` reproduces the
     ``C`` of the plan exactly (checked: identical coefficients). The whole pipeline is refit on the training wells of each fold,
-    so imputation and scaling never see held-out wells.
+    so imputation never sees held-out wells.
     """
     return make_pipeline(
         SimpleImputer(strategy="median"),
-        StandardScaler(),
         LogisticRegression(
             l1_ratio=l1_ratio,
             alpha=1.0 / C,

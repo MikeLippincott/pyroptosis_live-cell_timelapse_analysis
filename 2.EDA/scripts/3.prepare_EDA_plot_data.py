@@ -6,7 +6,8 @@
 # CSV written here (the figure's source data), and the embeddings are split into three equal time thirds so that the
 # time dimension is visible instead of overplotted.
 
-# In[1]:
+# In[ ]:
+
 
 import sys
 
@@ -33,18 +34,20 @@ def thirds_label(t: pd.Series) -> pd.Series:
 pcs = pd.read_parquet(results_dir / "pca_scores.parquet", columns=["Metadata_Well", "Metadata_Time", "treatment", "condition",
                                                                     "treatment_class", "PC1", "PC2", "PC3"])
 umap_df = pd.read_parquet(results_dir / "umap_coordinates.parquet")
-emb = pcs.merge(umap_df[["Metadata_Well", "Metadata_Time", "UMAP1", "UMAP2", "UMAPall1", "UMAPall2"]], on=["Metadata_Well", "Metadata_Time"])
+emb = pcs.merge(umap_df[["Metadata_Well", "Metadata_Time", "UMAP1", "UMAP2"]], on=["Metadata_Well", "Metadata_Time"])
 emb["time_third"] = thirds_label(emb["Metadata_Time"])
 emb["hours_since_first_frame"] = (emb["Metadata_Time"] - 1) * MINUTES_PER_TIMEPOINT / 60
 emb.to_csv(results_dir / "embedding_plot_data.csv", index=False)
 print(emb.shape, emb["time_third"].unique().tolist())
+
 
 # ## mAP over time
 # Top: mean mAP over the 12 treated conditions (DMSO shown separately as the reproducibility of the negative control).
 # Bottom: HCI minus SYTOX, per condition (thin) and mean ± SEM across conditions (thick). The 12 conditions are the
 # unit for the mean ± SEM; they are not independent replicates of a single question, since a treatment appears at 2 doses.
 
-# In[2]:
+# In[ ]:
+
 
 m = pd.read_csv(results_dir / "map_by_condition_time.csv")
 m["hours_since_first_frame"] = (m["Metadata_Time"] - 1) * MINUTES_PER_TIMEPOINT / 60
@@ -56,6 +59,7 @@ wide = wide.loc[wide.treatment != "DMSO"]
 wide.to_csv(results_dir / "map_hci_minus_sytox.csv", index=False)
 print(wide.groupby(wide.Metadata_Time <= 96)["hci_minus_sytox"].mean().rename({True: "first third", False: "later"}).round(3).to_string())
 
+
 # ## A control for the early-time signal
 # At the very first frames a drug has had little or no time to change a cell, yet treated conditions already have a high mAP
 # and the HCI sets are ahead of SYTOX. DMSO wells are the contrast: they sit in columns 2, 3 and 4, so they are *not* a
@@ -63,10 +67,12 @@ print(wide.groupby(wide.Metadata_Time <= 96)["hci_minus_sytox"].mean().rename({T
 # (ii) conditions that occupy neighbouring wells look alike for reasons of position, seeding or edge effects. **These two
 # explanations cannot be separated with this plate**, so the early HCI advantage cannot be read as earlier biological detection.
 
-# In[3]:
+# In[ ]:
+
 
 early = m.loc[m.Metadata_Time <= 6].assign(group=lambda d: np.where(d.treatment == "DMSO", "DMSO (not blocked)", "treated (blocked)"))
 early_tab = early.groupby(["group", "feature_set"])["mean_average_precision"].mean().unstack("feature_set").round(3)
 early_tab.to_csv(results_dir / "map_first_hour.csv")
 print("mean mAP over the first 6 frames (first hour, nominal):")
 early_tab[["all", "hci_all", "sytox", "hci_shape"]]
+

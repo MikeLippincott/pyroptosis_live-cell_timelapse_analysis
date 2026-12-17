@@ -86,7 +86,7 @@ def label_treatments(meta: pd.DataFrame) -> pd.DataFrame:
     the label; it is not a measured death mode.
     """
     out = meta.copy()
-    inducer1 = out["Metadata_Inducer1"].astype(str)
+    inducer1 = out["Metadata_Inducer1"].astype(str).replace({"Staurosporin": "Staurosporine"})
     lps = out["Metadata_Inducer2"].astype(str).eq("LPS")
     mcc = out["Metadata_Inhibitor"].astype(str).eq("MCC950")
     treatment = inducer1.where(~lps, inducer1 + "+LPS")
@@ -101,7 +101,7 @@ def label_treatments(meta: pd.DataFrame) -> pd.DataFrame:
     )
     class_map = {
         "Nigericin+LPS": "pyroptosis",
-        "Staurosporin": "apoptosis",
+        "Staurosporine": "apoptosis",
         "DMSO": "control",
     }
     out["treatment_class"] = out["treatment"].map(class_map).fillna("unassigned")
