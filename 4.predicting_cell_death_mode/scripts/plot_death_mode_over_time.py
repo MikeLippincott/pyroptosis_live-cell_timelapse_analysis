@@ -25,6 +25,7 @@ import pandas as pd  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from utils.config import load_config, repo_root  # noqa: E402
+from utils.plotting import label_time_axis  # noqa: E402
 from utils.results import (  # noqa: E402
     figure_stamp,
     read_results,
@@ -181,7 +182,7 @@ def main(argv: list[str] | None = None) -> int:
             )
         lower.axhline(0.0, color="black", linewidth=1.0)
         lower.set_ylabel("gain above\nown grouping floor", fontsize=9)
-        lower.set_xlabel("timepoint")
+        label_time_axis(lower, config, hours=False)
         # Headroom so the note never sits on top of a curve.
         bottom, top = lower.get_ylim()
         lower.set_ylim(bottom - 0.12, top)
@@ -199,7 +200,7 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     # With a lower panel the shared axis is labelled there, not twice.
-    axis.set_xlabel("" if lower is not None else "timepoint")
+    label_time_axis(axis, config, label=lower is None)
     axis.set_ylabel("balanced accuracy (leave-one-well-out, 16 wells)")
     axis.set_title(
         "When does each feature set identify the death mode?\n"

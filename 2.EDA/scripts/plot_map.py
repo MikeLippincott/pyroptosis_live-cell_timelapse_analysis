@@ -24,6 +24,7 @@ import pandas as pd  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from utils.config import load_config, repo_root  # noqa: E402
+from utils.plotting import label_time_axis  # noqa: E402
 from utils.results import (  # noqa: E402
     figure_stamp,
     read_results,
@@ -138,7 +139,7 @@ def main(argv: list[str] | None = None) -> int:
     overall_axis.axhline(
         args.threshold, color="grey", linestyle=":", linewidth=0.8
     )
-    overall_axis.set_xlabel("timepoint")
+    label_time_axis(overall_axis, config)
     overall_axis.set_ylabel("mAP (mean over treated conditions)")
     overall_axis.set_title("Treatment reproducibility over time, by feature set")
     overall_axis.legend(frameon=False, fontsize=8)
@@ -183,7 +184,7 @@ def main(argv: list[str] | None = None) -> int:
             f"HCI beats SYTOX at {share_above:.0%} of scored timepoints "
             f"(mean advantage {summary['mean'].mean():+.3f})"
         )
-    treatment_axis.set_xlabel("timepoint")
+    label_time_axis(treatment_axis, config)
     treatment_axis.set_ylabel("mAP(HCI) - mAP(SYTOX)")
     treatment_axis.set_title("HCI advantage (above 0 = HCI wins)")
 

@@ -555,6 +555,21 @@ running the whole thing end to end would have shown it: every individual
 script was correct, and the audit was correct, and the wiring between them
 was not.
 
+### The figures carry hours
+
+Every plot now has an hours scale across the top and keeps frame numbers
+along the bottom, from one helper in `utils/plotting.py`. It adds the scale
+**only when the config reports a confirmed interval**, and a test covers
+the unconfirmed case: a figure saying "hours" is read as fact, and nothing
+on the page tells a reader where that number came from, so a guess must
+never reach one.
+
+The death-mode figure is worth looking at now that it has a time axis. In
+the lower panel SYTOX sits **below zero gain for roughly the first 12
+hours**, meaning moving the labels between treatments does better than the
+real labels, while HCI is above zero almost immediately. That is the
+hypothesis in one picture, on the axis the experiment was run on.
+
 ### The audit is green, and what that did and did not prove
 
 With the headline regenerated at 15 block shuffles, `check_results.py

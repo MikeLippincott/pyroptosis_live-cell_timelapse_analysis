@@ -1413,3 +1413,50 @@ def test_run_all_lets_the_audit_decide_whether_it_succeeded():
         "these --block-shuffles values are literals rather than variables, "
         f"so they drift from the audit's threshold: {literals}"
     )
+
+
+def test_an_unconfirmed_interval_never_reaches_a_figure():
+    """A reader cannot tell a labelled axis from an assumed one.
+
+    Every figure here used frame numbers while the interval was unknown,
+    which was unreadable but honest. Now that it is confirmed the axes
+    carry hours, and the guard that matters is the one keeping a guess off
+    them: a plot saying "hours" is read as fact, and nothing on the page
+    tells the reader where the number came from.
+    """
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    from utils.config import AnalysisWindow, Config
+    from utils.plotting import label_time_axis
+
+    window = AnalysisWindow(1, 288, "test", "test")
+    confirmed = Config(
+        {"time": {"minutes_per_timepoint": 10,
+                  "minutes_per_timepoint_is_confirmed": True}},
+        window,
+    )
+    guessed = Config(
+        {"time": {"minutes_per_timepoint": 11,
+                  "minutes_per_timepoint_is_confirmed": False}},
+        window,
+    )
+
+    figure, axis = plt.subplots()
+    assert label_time_axis(axis, confirmed) is True
+    assert "10 min apart" in axis.get_xlabel()
+    plt.close(figure)
+
+    # A value present but unconfirmed leaves the axis in frame numbers.
+    figure, axis = plt.subplots()
+    assert label_time_axis(axis, guessed) is False
+    assert axis.get_xlabel() == "timepoint"
+    plt.close(figure)
+
+    # hours=False keeps the label and drops the scale, for stacked panels.
+    figure, axis = plt.subplots()
+    assert label_time_axis(axis, confirmed, hours=False) is False
+    assert "10 min apart" in axis.get_xlabel()
+    plt.close(figure)

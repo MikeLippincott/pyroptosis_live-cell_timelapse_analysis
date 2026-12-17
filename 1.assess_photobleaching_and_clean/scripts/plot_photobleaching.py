@@ -26,6 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from utils.results import figure_stamp  # noqa: E402
 from utils.config import load_config, repo_root  # noqa: E402
+from utils.plotting import label_time_axis  # noqa: E402
 from utils.data_loading import (  # noqa: E402
     ALL_CHANNELS,
     feature_columns,
@@ -142,7 +143,7 @@ def main(argv: list[str] | None = None) -> int:
                 )
         axis.axhline(0, color="grey", linewidth=0.6, linestyle=":")
         axis.set_title(channel)
-        axis.set_xlabel("timepoint")
+        label_time_axis(axis, config)
         axis.set_ylabel("mean intensity (SD units)")
 
     # Cell count: the clearest phototoxicity readout.
@@ -162,7 +163,7 @@ def main(argv: list[str] | None = None) -> int:
                     counts.index, counts[treatment], color=colour, linewidth=1.2
                 )
     count_axis.set_title("single cell count")
-    count_axis.set_xlabel("timepoint")
+    label_time_axis(count_axis, config)
     count_axis.set_ylabel("cells per FOV")
 
     for axis in axes:
