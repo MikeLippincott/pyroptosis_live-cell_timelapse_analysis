@@ -3,10 +3,20 @@
 ## Get the data
 
 ```bash
+bash download_data.sh --dry-run              # list what would be copied
 bash download_data.sh                        # bandicoot fallback path
 bash download_data.sh /path/to/processed_data
 DATA_SOURCE_PATH=/path bash download_data.sh
 ```
+
+`--dry-run` is worth running first: it names every file and its size without
+copying 1.3 GB, and it is the only way to check the source before committing
+to the transfer.
+
+The script counts the files the source offers before copying and counts them
+again afterwards, failing if the two disagree. Without that, an include
+pattern that matches nothing makes rsync exit 0 having copied nothing, and
+the script would report success over an empty data directory.
 
 Copies `12.aggregate_profiles/plate_*/aggregate_profiles_*.parquet` (about
 1.3 GB) into `data/` at the repository root. `data/` is not tracked by git.
