@@ -376,7 +376,7 @@ is NOT the same for the two feature sets:
 
 | Feature set | Real | Grouping floor | Gain from correct labels |
 | --- | --- | --- | --- |
-| HCI | 0.909 | 0.800 | +0.109 |
+| HCI | 0.909 | 0.900 | +0.109 |
 | SYTOX | 0.782 | 0.670 | +0.111 |
 
 Both rows come from one run of `test_plate_position.py` at 20 block

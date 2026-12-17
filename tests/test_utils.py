@@ -2405,9 +2405,20 @@ def test_the_hci_advantage_table_matches_its_file():
         f"file says {per_treatment['p_value']:.4f}"
     )
 
-    late_row = re.search(r"\|\s*late, tp >= 100\s*\|\s*\+?([\d.]+)\s*\|", readme)
-    assert late_row and abs(float(late_row.group(1)) - late["mean_advantage"]) < 0.001, (
+    # The late row's p-value was uncovered: this regex stopped at the mean.
+    # Found by perturbing every numeric cell of the table in turn and
+    # watching which perturbations the suite failed to notice.
+    late_row = re.search(
+        r"\|\s*late, tp >= 100\s*\|\s*\+?([\d.]+)\s*\|\s*([\d.e-]+)\s*\|",
+        readme,
+    )
+    assert late_row, "module 2's README no longer carries the late-window row"
+    assert abs(float(late_row.group(1)) - late["mean_advantage"]) < 0.001, (
         f"README's late mean disagrees with {late['mean_advantage']:.4f}"
+    )
+    assert abs(float(late_row.group(2)) - late["p_value"]) < 0.005, (
+        f"README says the late p is {late_row.group(2)}, file says "
+        f"{late['p_value']:.4f}"
     )
 
 
