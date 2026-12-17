@@ -278,9 +278,11 @@ shuffles: CL640 +0.217 (p = 0.001), NucleoLive +0.062, CL488 -0.210,
 against CL640's 39**. The advantage is the channel, not the feature count.
 Pooling all four gives -0.014.
 
-At 3 shuffles these read +0.262 and -0.272: too few shuffles underestimate
-the floor by about 0.05 and inflate every gain by the same amount. See the
-root README.
+At 3 shuffles these read +0.262 and -0.272. The floor estimate at 3
+shuffles has a standard deviation of 0.055, so those figures were
+unreliable by about that much in either direction rather than inflated by
+it. See the root README, which records the measurement and the wrong
+explanation it replaced.
 
 16 comparisons were made to reach this; Bonferroni leaves p = 0.016.
 

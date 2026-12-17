@@ -1320,9 +1320,16 @@ def test_audit_flags_a_thinly_estimated_grouping_floor(tmp_path):
     status, problems = audit.describe(written(3), wanted)
     assert status == "stale"
     assert any("block_shuffles=3" in p for p in problems)
-    # The message must say which way the bias runs, or a reader cannot tell
-    # whether to trust the number as a floor or a ceiling.
-    assert any("inflates" in p for p in problems)
+    # The message must say the gain is unreliable in EITHER direction.
+    # It used to assert that the message name which way the bias runs,
+    # which was the wrong requirement: measuring it showed the estimate is
+    # unbiased and merely noisy, so a message naming a direction would be
+    # telling the reader something false.
+    assert any("either direction" in p for p in problems), problems
+    assert not any("UNDERESTIMATES" in p for p in problems), (
+        "the audit must not claim a direction the measurement does not "
+        "support"
+    )
 
     assert audit.describe(written(15), wanted)[0] == "ok"
 
@@ -1726,8 +1733,9 @@ def test_no_readme_quotes_a_file_the_audit_rejects():
     Module 1's README quoted HCI +0.079 and SYTOX -0.094 from
     death_mode_window69.parquet while check_results.py was already printing
     that the file's grouping floor came from 6 block shuffles, too few to
-    pin it, which UNDERESTIMATES the floor and inflates every gain in the
-    file. The warning was on screen and the claim was written anyway.
+    pin it. The floor estimate at that count has a standard deviation of
+    0.055, so every gain in the file is unreliable by about 0.05 in either
+    direction. The warning was on screen and the claim was written anyway.
 
     So: any results file a README names must pass the audit's own settings
     checks, whatever its window.
@@ -1763,7 +1771,7 @@ def test_no_readme_quotes_a_file_the_audit_rejects():
 
     assert not problems, (
         "a README quotes numbers from a file whose grouping floor is too "
-        "thinly estimated, which inflates every gain in it:\n  "
+        "thinly estimated, so every gain in it is unreliable:\n  "
         + "\n  ".join(problems)
     )
 

@@ -505,15 +505,36 @@ For CL640 Intensity, pyroptosis versus control at a time step of 4:
 | 3 | 0.478 | +0.262 |
 | 15 | 0.524 | **+0.217** |
 
-Averaging 3 shuffles underestimated the floor by about 0.05, which inflated
-the gain by the same amount. That is a systematic bias, not noise: too few
-shuffles under-sample the accuracy reachable from replicate grouping alone,
-and the gain is measured against it.
+I read those two rows as a systematic bias, wrote that "too few shuffles
+under-sample the accuracy reachable from replicate grouping alone", and
+repeated it in ten places including the audit's own warning text.
 
-Every gain figure in this README was regenerated at 15 shuffles. Across time
-steps 4 and 8 the headline now moves by 0.012 rather than by 0.1, so the
-second decimal is meaningful where it was not before. **Any number quoted
-from an earlier commit of this file is inflated by roughly 0.05.**
+**That was wrong, and measuring it says so.** Twelve floor estimates at
+each shuffle count, on the same data:
+
+| Shuffles | Mean floor | Spread (sd) | Bias against 30 |
+| --- | --- | --- | --- |
+| 3 | 0.781 | **0.055** | +0.001 |
+| 5 | 0.773 | 0.041 | -0.007 |
+| 10 | 0.789 | 0.032 | +0.009 |
+| 15 | 0.787 | 0.029 | +0.006 |
+| 30 | 0.780 | 0.023 | 0.000 |
+
+The mean barely moves. **The spread is what shrinks**, from 0.055 to
+0.023. A thin floor estimate is not systematically low; it is noisy, and a
+gain computed from one can be wrong by about 0.05 in **either** direction.
+
+The 0.478-against-0.524 pair that started this is a 0.046 difference where
+the standard deviation at 3 shuffles is 0.055. It is less than one
+standard deviation. I took a single draw from a wide distribution, called
+it a bias, and supplied a mechanism for it.
+
+Two things follow. The threshold stands, for the corrected reason: more
+shuffles buy precision, not an unbiased estimate they already had. And any
+number quoted from an earlier commit of this file is **unreliable** by
+roughly 0.05, not inflated by it. Every gain here was regenerated at 15
+shuffles rather than adjusted, so no figure in this README was ever
+corrected using the wrong mechanism.
 
 The conclusions are unchanged. CL640 Intensity stays strongly positive and
 significant; SYTOX Intensity stays strongly negative and above its floor at
@@ -607,10 +628,10 @@ Two things follow that are worth stating plainly:
   per-timepoint accuracies in this repository should never be quoted
   without their floors. The README tables carry both for that reason.
 * **A thinly estimated floor is not a minor imprecision here, it is the
-  whole measurement.** The earlier finding that 3 block shuffles
-  underestimate the floor by about 0.05, and so inflate every gain by the
-  same amount, matters more on a plate laid out like this one than it would
-  on a randomized plate.
+  whole measurement.** At 3 block shuffles the floor estimate has a
+  standard deviation of 0.055, so a gain of +0.05 is indistinguishable
+  from zero. That matters more on a plate laid out like this one, where
+  the floor is most of the accuracy, than it would on a randomized plate.
 
 What this design cannot answer is whether a model distinguishing pyroptosis
 from apoptosis has learned the death mode or the column, in any absolute

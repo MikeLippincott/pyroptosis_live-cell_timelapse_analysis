@@ -43,12 +43,28 @@ SMOKE_TIME_STEP = 16
 # is p = 0.001 at a step of 4.
 MIN_TIMEPOINTS_FOR_P = 8
 
-# Averaging too few block shuffles UNDERESTIMATES the grouping floor, and
-# every gain is measured against that floor, so the gain comes out
-# inflated. This is a bias, not noise: at 3 shuffles CL640 Intensity read
-# +0.262 against a floor of 0.478, and at 15 it read +0.217 against 0.524.
-# The audit flags a coarse time_step for the same reason; a thin floor is
-# worse, because a reader cannot see it in the number.
+# Averaging too few block shuffles makes the grouping floor UNRELIABLE.
+# Measured directly, 12 estimates at each shuffle count on the same data:
+#
+#   shuffles   mean floor   spread (sd)
+#          3        0.781         0.055
+#          5        0.773         0.041
+#         10        0.789         0.032
+#         15        0.787         0.029
+#         30        0.780         0.023
+#
+# The mean barely moves: against the 30-shuffle reference the bias is
+# +0.001, -0.007, +0.009, +0.006. The SPREAD is what shrinks, from 0.055
+# to 0.023. So a thin estimate is not systematically low, it is noisy, and
+# a gain computed from one can be wrong by about 0.05 in EITHER direction.
+#
+# An earlier version of this comment said few shuffles UNDERESTIMATE the
+# floor and inflate every gain. That came from a single pair of runs, 3
+# shuffles giving 0.478 against 15 giving 0.524, a difference of 0.046
+# which is less than one standard deviation at 3 shuffles. One draw from a
+# wide distribution was mistaken for a bias.
+#
+# The threshold stands, for the corrected reason.
 MIN_BLOCK_SHUFFLES = 10
 
 
@@ -108,8 +124,9 @@ def describe(path: Path, wanted: tuple[int, int]) -> tuple[str, list[str]]:
     if isinstance(shuffles, int) and shuffles < MIN_BLOCK_SHUFFLES:
         problems.append(
             f"block_shuffles={shuffles}, below {MIN_BLOCK_SHUFFLES}: too few "
-            "to pin the grouping floor, which UNDERESTIMATES it and so "
-            "inflates every gain in this file (about +0.05 at 3 shuffles)"
+            "to pin the grouping floor, so every gain in this file is "
+            "unreliable by roughly 0.05 in either direction (measured "
+            "spread at 3 shuffles; the estimate is noisy, not biased)"
         )
     if not settings:
         problems.append("no settings stamp, so the resolution is unknown")
