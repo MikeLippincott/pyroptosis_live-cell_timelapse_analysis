@@ -103,6 +103,20 @@ quiet, while UM5856 10 + MCC950 reaches 0.465. The averages do separate
 hypothesis lives, because mAP rewards replicates for AGREEING and a
 reproducibly quiet well agrees as readily as a reproducibly dying one.
 
+A likely reason, and a finding in its own right: **nigericin + LPS replicate
+wells die badly out of step.** Their HCI onsets are 9, 84 and 110, a spread
+of 101 timepoints, while staurosporine and UM5856 replicates depart within
+2 to 6 timepoints of each other. Replicates that are in different states at
+any given timepoint cannot resemble each other, which is exactly what mAP
+penalises, even though the biology is real in every well. Across the eight
+treatments, mAP runs opposite to onset spread (Spearman rho = -0.67), but
+with n = 8 that is p = 0.071: suggestive, not established.
+
+The practical consequence does not depend on the correlation. **Pooling
+nigericin wells by timepoint averages cells in very different states**, so
+any per-timepoint statistic over those wells is mixing a well that departed
+at timepoint 9 with one that had not departed by 84.
+
 Modules 3 and 4 also corroborate each other. The 13 wells module 3 never saw
 depart are exactly the conditions module 4 independently calls control, and
 the wells module 3 saw only through SYTOX are all such conditions too, so

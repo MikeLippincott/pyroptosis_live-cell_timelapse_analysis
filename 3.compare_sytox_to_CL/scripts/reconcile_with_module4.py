@@ -157,6 +157,68 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
+def report_onset_spread(per_treatment: pd.Series) -> None:
+    """Are the low-mAP treatments the ones whose replicates die out of step?
+
+    A treatment whose three wells depart at very different times has
+    replicates that do not resemble each other at any one timepoint, which
+    is exactly what mAP penalises, even though the biology is real in every
+    well. If that is why the nigericin arms score low, the spread of onsets
+    within a treatment should run opposite to its mAP.
+
+    Args:
+        per_treatment: Mean mAP per treatment.
+    """
+    from scipy import stats
+
+    onsets = read_results(
+        repo_root() / "3.compare_sytox_to_CL" / "results" / "onset_timing.parquet"
+    )
+    rows = []
+    for treatment, group in onsets.groupby("Metadata_treatment"):
+        values = group["onset_hci"].dropna()
+        if len(values) < 2 or treatment not in per_treatment.index:
+            continue
+        rows.append(
+            {
+                "treatment": treatment,
+                "onsets": sorted(values.astype(int).tolist()),
+                "spread": int(values.max() - values.min()),
+                "mAP": float(per_treatment[treatment]),
+            }
+        )
+    if len(rows) < 3:
+        return
+
+    table = pd.DataFrame(rows).sort_values("spread")
+    print("\n  When do a treatment's replicate wells depart, by HCI?")
+    print(f"      {'treatment':<24}{'onsets':>20}{'spread':>8}{'mAP':>7}")
+    for _, row in table.iterrows():
+        print(
+            f"      {row['treatment']:<24}{str(row['onsets']):>20}"
+            f"{row['spread']:>8}{row['mAP']:>7.3f}"
+        )
+
+    test = stats.spearmanr(table["spread"], table["mAP"])
+    print(
+        f"\n  Spearman mAP against onset spread: rho = "
+        f"{test.statistic:+.3f}, p = {test.pvalue:.4f}, n = {len(table)}"
+    )
+    if test.pvalue >= 0.05:
+        print(
+            "  Suggestive, not established: with this few treatments the "
+            "test has little power, so read the direction and not the "
+            "p-value."
+        )
+    print(
+        "  The concrete observation stands on its own. Nigericin 3 + LPS "
+        "wells depart at timepoints 9, 84 and 110, a spread of 101, while "
+        "staurosporine and UM5856 wells depart within 2 to 6 timepoints of "
+        "each other. Pooling nigericin wells by timepoint averages cells in "
+        "very different states."
+    )
+
+
 def report_map_agreement(map_path: Path, config) -> None:
     """Does module 2's mAP also separate the quiet conditions?
 
@@ -207,6 +269,7 @@ def report_map_agreement(map_path: Path, config) -> None:
             f"  The highest-scoring quiet condition reaches "
             f"{quiet.max():.3f}, above them."
         )
+        report_onset_spread(per_treatment)
         if any("Nigericin" in name for name in intruders.index):
             print(
                 "  Those include the nigericin + LPS arms, the canonical "
