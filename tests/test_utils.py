@@ -4098,3 +4098,168 @@ def test_the_feature_direction_table_matches_its_file():
         f"only {checked} of the direction table's measures were read; "
         "the row format may have changed"
     )
+
+
+def test_every_write_results_call_passes_a_window():
+    """write_results takes the window positionally, and nothing checked it.
+
+    I added a call to it that omitted the window, committed it, and the
+    suite stayed green: no test runs these scripts, and a wrong arity is
+    not an undefined name, so ruff's F821 does not see it either. The
+    measurement then ran for forty minutes, printed its table, and died on
+    the write.
+
+    A results file that cannot remember its window is the one thing the
+    whole audit depends on, so the call sites are checked directly.
+    """
+    import ast
+
+    from utils.config import repo_root
+
+    offenders = []
+    for path in sorted(repo_root().glob("*/scripts/*.py")):
+        tree = ast.parse(path.read_text())
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            name = getattr(node.func, "id", None) or getattr(
+                node.func, "attr", None
+            )
+            if name != "write_results":
+                continue
+            keywords = {k.arg for k in node.keywords}
+            if len(node.args) >= 3 or "window" in keywords:
+                continue
+            offenders.append(
+                f"  {path.parent.parent.name}/{path.name}:{node.lineno} "
+                f"passes {len(node.args)} positional arguments"
+            )
+    assert not offenders, (
+        "these write_results calls do not pass a window, so the results "
+        "file cannot record what it was computed under:\n"
+        + "\n".join(offenders)
+    )
+
+
+def test_the_floor_noise_table_matches_its_file():
+    """The measurement that settles whether a thin floor is biased.
+
+    The audit used to tell readers that too few block shuffles
+    UNDERESTIMATES the floor and so inflates every gain. That came from a
+    single comparison, and regenerating another table moved the floor the
+    other way. This table is the measurement that replaced the claim:
+    twelve independent floor estimates at each shuffle count.
+
+    Its point is the contrast between two columns. The mean barely moves,
+    so a thin estimate is not systematically low; the spread halves from
+    0.055 to 0.023, so it is noisy. Both halves are checked, and the bias
+    column is checked as a difference from the 30-shuffle reference rather
+    than as a number of its own.
+    """
+    import re
+
+    from utils.config import repo_root
+    from utils.results import read_results
+
+    path = (
+        repo_root()
+        / "4.predicting_cell_death_mode"
+        / "results"
+        / "floor_noise.parquet"
+    )
+    if not path.is_file():
+        pytest.skip("the floor-noise measurement has not been run")
+    frame = read_results(path)
+    reference = frame.loc[frame["n_shuffles"] == 30, "floor"].mean()
+    readme = (repo_root() / "README.md").read_text()
+
+    start = readme.find(
+        "| Shuffles | Mean floor | Spread (sd) | Bias against 30 |"
+    )
+    assert start != -1, (
+        "the main README no longer carries the floor-noise table"
+    )
+    section = readme[start : start + 400]
+
+    rows = re.findall(
+        r"^\| (\d+) \| \*{0,2}([\d.]+)\*{0,2} \| \*{0,2}([\d.]+)\*{0,2} \| "
+        r"\*{0,2}([+-]?[\d.]+)\*{0,2} \|",
+        section,
+        re.MULTILINE,
+    )
+    assert len(rows) == 5, (
+        f"the floor-noise table has {len(rows)} readable rows, expected 5"
+    )
+    for shuffles, mean, spread, bias in rows:
+        estimates = frame.loc[
+            frame["n_shuffles"] == int(shuffles), "floor"
+        ]
+        assert not estimates.empty, (
+            f"floor_noise.parquet holds no estimates at {shuffles} shuffles"
+        )
+        for name, stated, actual in (
+            ("mean floor", float(mean), float(estimates.mean())),
+            ("spread", float(spread), float(estimates.std())),
+            (
+                "bias against 30",
+                float(bias),
+                float(estimates.mean() - reference),
+            ),
+        ):
+            assert abs(stated - actual) < 0.0006, (
+                f"at {shuffles} shuffles the table gives a {name} of "
+                f"{stated} but the file gives {actual:+.4f}"
+            )
+
+    spreads = [
+        float(frame.loc[frame["n_shuffles"] == n, "floor"].std())
+        for n in (3, 30)
+    ]
+    assert spreads[0] > spreads[1], (
+        "the table's whole point is that the spread shrinks with more "
+        f"shuffles, but the file has {spreads[0]:.3f} at 3 and "
+        f"{spreads[1]:.3f} at 30"
+    )
+
+
+def test_the_superseded_tables_keep_their_historical_numbers():
+    """Two tables that must NOT be reconciled with the current files.
+
+    Both record what an earlier run produced, kept because the README
+    draws a lesson from having read them wrongly: the first was taken as a
+    systematic bias and repeated in ten places, the second as SYTOX gaining
+    more than HCI from correct labels. The surrounding prose is about the
+    correction, so these numbers are quoted history and differ from what
+    the pipeline computes today ON PURPOSE.
+
+    I nearly pinned them to the live measurement, which would have been the
+    opposite of right. They are pinned as literals instead, so a sweep
+    reports them covered and nobody, me included, quietly 'fixes' them into
+    agreement with numbers they were never meant to match.
+    """
+    from utils.config import repo_root
+
+    readme = (repo_root() / "README.md").read_text()
+
+    historical = (
+        (
+            "the three-shuffle floor I misread as a bias",
+            ["| 3 | 0.478 | +0.262 |", "| 15 | 0.524 | **+0.217** |"],
+        ),
+        (
+            "the shuffle-and-step table behind the retracted SYTOX claim",
+            [
+                "| few, 24 | +0.123 | **+0.185** | 0.062 |",
+                "| 15, 24 | +0.137 | +0.162 | 0.025 |",
+                "| **20, 8** | **+0.109** | **+0.111** | **0.002** |",
+            ],
+        ),
+    )
+    for description, rows in historical:
+        for row in rows:
+            assert row in readme, (
+                f"a row of {description} has changed: {row!r} is no longer "
+                "in the main README. These are superseded numbers kept to "
+                "show a correction, not live results, so they should not "
+                "be updated to match the current files"
+            )

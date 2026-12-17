@@ -126,6 +126,7 @@ destination = resolve_output(
 write_results(
     frame,
     destination,
+    _config.window,
     settings={
         "max_timepoint": _args.max_timepoint,
         "time_step": _args.time_step,
