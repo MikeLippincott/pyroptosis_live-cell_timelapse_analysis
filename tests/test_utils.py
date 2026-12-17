@@ -2806,3 +2806,65 @@ def test_module_1_photobleaching_table_matches_its_file():
             f"timepoint {onset} at 10 minutes a frame "
             f"({onset * 10 / 60:.1f} h)"
         )
+
+
+def test_the_window_69_table_matches_its_file():
+    """The table arguing against the window cut is pinned too.
+
+    Whether to apply the 1-69 window is the open decision in this repo,
+    and this table is the evidence against it: HCI gains +0.044 inside the
+    cut against +0.092 over the early window of the full run. A number
+    that moves a decision is worth more than one that reports a result.
+    """
+    import re
+
+    from utils.config import repo_root
+    from utils.results import read_results
+
+    path = (
+        repo_root()
+        / "4.predicting_cell_death_mode"
+        / "results"
+        / "death_mode_window69.parquet"
+    )
+    if not path.is_file():
+        pytest.skip("the window-69 re-run has not been done")
+    frame = read_results(path)
+    readme = (
+        repo_root() / "1.assess_photobleaching_and_clean" / "README.md"
+    ).read_text()
+
+    labels = {
+        "hci": "HCI",
+        "hci_and_single_marker": "HCI + SYTOX",
+        "shape": "shape",
+        "single_marker": "SYTOX",
+    }
+    for key, label in labels.items():
+        subset = frame[frame["feature_set"] == key]
+        if subset.empty:
+            continue
+        accuracy = subset["balanced_accuracy"].mean()
+        floor = subset["block_accuracy"].mean()
+        line = next(
+            (
+                text
+                for text in readme.splitlines()
+                if text.strip().startswith(f"| {label} |")
+            ),
+            None,
+        )
+        assert line is not None, (
+            f"module 1's README has no window-69 row for {label}"
+        )
+        numbers = [float(n) for n in re.findall(r"-?[0-9]+\.[0-9]+", line)]
+        for name, value in (
+            ("accuracy", accuracy),
+            ("grouping floor", floor),
+            ("gain", accuracy - floor),
+        ):
+            assert any(abs(n - value) < 0.002 for n in numbers), (
+                f"{label}: the README's window-69 row does not quote the "
+                f"{name} {value:+.3f} that death_mode_window69.parquet "
+                f"gives. The row reads: {line.strip()}"
+            )
