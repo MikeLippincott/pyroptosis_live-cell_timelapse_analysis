@@ -66,7 +66,10 @@ _ap.add_argument("--early-until", type=int, default=100,
                  help="Timepoints below this count as the early window. "
                       "This is an analysis boundary, not the data window.")
 _ap.add_argument("--block-shuffles", type=int, default=15)
-_args = _ap.parse_args()
+# parse_known_args, not parse_args: this module is imported by
+# measure_floor_noise.py, and a module-level parser that rejects unknown
+# arguments makes the module unusable from any script with flags of its own.
+_args = _ap.parse_known_args()[0]
 times = narrowed_timepoints(config.window, lab.Metadata_Time.unique(),
                             _args.max_timepoint, _args.time_step)
 rows=[]

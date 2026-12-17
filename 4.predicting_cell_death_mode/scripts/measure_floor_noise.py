@@ -9,6 +9,7 @@ But regenerating the two-class table moved the floor the OTHER way, from
 not a bias, so this measures it: estimate the floor many times at each
 shuffle count and look at both the mean and the spread.
 """
+import argparse
 import sys
 from pathlib import Path
 
@@ -20,14 +21,26 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "4.predicting_cell_death_mode" / "scripts"))
 
 from two_class_death_mode import lab, sets, score, shuffle_labels_by_block  # noqa: E402
+from utils.config import load_config, narrowed_timepoints  # noqa: E402
 
-times = sorted(lab.Metadata_Time.unique())
-times = [t for t in times if t < 100][::12]
+_ap = argparse.ArgumentParser(description=__doc__)
+_ap.add_argument("--max-timepoint", type=int, default=99,
+                 help="Narrow to this timepoint; the configured window "
+                      "still applies and bounds it.")
+_ap.add_argument("--time-step", type=int, default=12)
+_ap.add_argument("--repeats", type=int, default=12,
+                 help="How many independent floor estimates per shuffle "
+                      "count. The spread across these is the measurement.")
+_args = _ap.parse_args()
+_config = load_config()
+
+times = narrowed_timepoints(_config.window, lab.Metadata_Time.unique(),
+                            _args.max_timepoint, _args.time_step)
 print(f"{len(times)} timepoints, HCI features, early window\n")
 
 rows = []
 for n_shuffles in (3, 5, 10, 15, 30):
-    for repeat in range(12):
+    for repeat in range(_args.repeats):
         base = 1000 * repeat + 7
         floors = []
         for t in times:
