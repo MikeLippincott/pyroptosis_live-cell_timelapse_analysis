@@ -4263,3 +4263,102 @@ def test_the_superseded_tables_keep_their_historical_numbers():
                 "show a correction, not live results, so they should not "
                 "be updated to match the current files"
             )
+
+
+def _expand_well_range(spec):
+    """Expand 'C2-H2' into C2..H2, leaving bare wells alone.
+
+    The plate's wells are a row letter and a column number, so a range
+    walks the letter and holds the number.
+    """
+    wells = []
+    for part in spec.replace("\u2013", "-").split(","):
+        part = part.strip()
+        if not part or part == "\u2014":
+            continue
+        if "-" in part:
+            first, last = part.split("-")
+            first, last = first.strip(), last.strip()
+            assert first[1:] == last[1:], (
+                f"well range {part!r} crosses columns, which this "
+                "expansion does not handle"
+            )
+            for letter in range(ord(first[0]), ord(last[0]) + 1):
+                wells.append(chr(letter) + first[1:])
+        else:
+            wells.append(part)
+    return wells
+
+
+def test_the_plate_design_table_agrees_with_the_split():
+    """The design table and well_split.json describe the same plate.
+
+    Neither file knows about the other: the table is prose listing wells
+    per treatment, the split is the machine-readable train/test/held_out
+    division. They have to describe the same 40 wells, and which
+    treatments are labelled has to match which wells are held out. A
+    mistyped well in either one shows up here without loading a byte of
+    profile data.
+
+    The four treatments whose death mode is unconfirmed are exactly the
+    24 held-out wells; the three labelled ones are exactly train plus test.
+    """
+    import json
+    import re
+
+    from utils.config import repo_root
+
+    readme = (repo_root() / "README.md").read_text()
+    split = json.loads(
+        (repo_root() / "config" / "well_split.json").read_text()
+    )
+
+    start = readme.find(
+        "| Treatment | Doses | Wells | Expected death mode |"
+    )
+    assert start != -1, (
+        "the main README no longer carries the plate design table"
+    )
+    section = readme[start : start + 900]
+    rows = re.findall(
+        r"^\| ([^|]+?) \| ([^|]*?) \| ([^|]+?) \| ([^|]+?) \|$",
+        section,
+        re.MULTILINE,
+    )
+    rows = [r for r in rows if r[0] not in ("Treatment", "---")]
+    assert len(rows) == 7, (
+        f"the design table has {len(rows)} treatment rows, expected 7"
+    )
+
+    labelled, unconfirmed, every = set(), set(), []
+    for treatment, _doses, wells, expected in rows:
+        found = _expand_well_range(wells)
+        every.extend(found)
+        if expected.strip().endswith("?"):
+            unconfirmed.update(found)
+        else:
+            labelled.update(found)
+
+    assert len(every) == len(set(every)), (
+        "the design table lists a well under more than one treatment: "
+        f"{sorted({w for w in every if every.count(w) > 1})}"
+    )
+    assert len(every) == 40, (
+        f"the design table accounts for {len(every)} wells, but the plate "
+        "has 40"
+    )
+
+    held_out = set(split["held_out"])
+    assert unconfirmed == held_out, (
+        "the treatments the table marks unconfirmed do not match the "
+        "split's held-out wells.\n"
+        f"  only in the table: {sorted(unconfirmed - held_out)}\n"
+        f"  only in the split: {sorted(held_out - unconfirmed)}"
+    )
+    trained_on = set(split["train"]) | set(split["test"])
+    assert labelled == trained_on, (
+        "the treatments the table gives a definite death mode do not match "
+        "the split's train and test wells.\n"
+        f"  only in the table: {sorted(labelled - trained_on)}\n"
+        f"  only in the split: {sorted(trained_on - labelled)}"
+    )
