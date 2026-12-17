@@ -72,6 +72,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse the command line arguments."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
+        "--no-floor",
+        dest="show_floor",
+        action="store_false",
+        help="Hide each feature set's grouping floor. The floor is what the "
+        "set reaches without the labels meaning anything, and it differs "
+        "between sets, so hiding it overstates whichever set has the "
+        "higher floor.",
+    )
+    parser.add_argument(
         "--threshold",
         type=float,
         default=0.8,
@@ -101,7 +110,17 @@ def main(argv: list[str] | None = None) -> int:
         )
     results = read_results(results_path, config.window)
 
-    fig, axis = plt.subplots(figsize=(8.5, 5))
+    has_floor = "block_accuracy" in results.columns and (
+        results["block_accuracy"].notna().any()
+    )
+    if args.show_floor and has_floor:
+        fig, (axis, lower) = plt.subplots(
+            2, 1, figsize=(8.5, 7.2), sharex=True,
+            gridspec_kw={"height_ratios": [2, 1]},
+        )
+    else:
+        fig, axis = plt.subplots(figsize=(8.5, 5))
+        lower = None
 
     print(
         f"First timepoint holding balanced accuracy >= {args.threshold} "
@@ -141,13 +160,42 @@ def main(argv: list[str] | None = None) -> int:
     )
     axis.axhline(args.threshold, color="grey", linestyle=":", linewidth=0.8)
 
+    # The lower panel is the controlled version of the upper one. Each
+    # feature set has its OWN grouping floor, the accuracy reachable when
+    # labels are moved between treatments but replicate blocks stay intact,
+    # and those floors are not equal. Only the distance above a set's own
+    # floor is information about the death mode.
+    if lower is not None:
+        for feature_set, group in results.groupby("feature_set"):
+            curve = group.sort_values("Metadata_Time").copy()
+            gain = (curve["balanced_accuracy"] - curve["block_accuracy"])
+            lower.plot(
+                curve["Metadata_Time"],
+                gain.rolling(args.smooth, center=True, min_periods=1).median(),
+                color=FEATURE_SET_COLOURS.get(feature_set, "grey"),
+                linewidth=1.6,
+            )
+        lower.axhline(0.0, color="black", linewidth=1.0)
+        lower.set_ylabel("gain above\nown grouping floor", fontsize=9)
+        lower.set_xlabel("timepoint")
+        # Headroom so the note never sits on top of a curve.
+        bottom, top = lower.get_ylim()
+        lower.set_ylim(bottom - 0.12, top)
+        lower.text(
+            0.01, 0.02,
+            "below zero: moving the labels between treatments does better, "
+            "so the feature set\ncarries no death-mode information",
+            transform=lower.transAxes, fontsize=7.5, color="dimgrey",
+        )
+
     data_end = int(results["Metadata_Time"].max())
     if config.window.end_timepoint < data_end:
         axis.axvspan(
             config.window.end_timepoint, data_end, color="grey", alpha=0.15
         )
 
-    axis.set_xlabel("timepoint")
+    # With a lower panel the shared axis is labelled there, not twice.
+    axis.set_xlabel("" if lower is not None else "timepoint")
     axis.set_ylabel("balanced accuracy (leave-one-well-out, 16 wells)")
     axis.set_title(
         "When does each feature set identify the death mode?\n"
