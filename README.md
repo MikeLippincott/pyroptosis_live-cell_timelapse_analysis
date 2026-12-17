@@ -477,26 +477,35 @@ That is the confound visible directly rather than inferred, and it is why
 the headline number is the GAIN above each feature set's own grouping floor
 rather than the raw accuracy. The gain is correctly near zero at timepoint 1.
 
-## A known gap in the infrastructure
+## How the infrastructure checks itself
 
-The three scripts carrying the channel result now write stamped parquet,
-so `check_results.py` audits their numbers against the window in force:
-`channel_contribution.parquet`, `feature_family_contribution.parquet` and
-`intensity_across_channels.parquet`.
+Every script that produces a number a README quotes writes a **stamped**
+parquet: the analysis window it ran under, and the settings it used.
+`check_results.py --strict` reads those stamps and fails when any file
+does not describe the window in force, when a run is too coarse to
+publish, or when its grouping floor came from too few block shuffles.
+`run_all.sh` ends on that check, so the pipeline cannot report success
+while leaving a stale result behind.
 
-**The other six still only print.** `per_class_recall.py`,
-`specification_sweep.py`, `two_class_death_mode.py`,
-`intensity_direction.py`, `held_out_specification_check.py` and
-`reconcile_with_module4.py` are reproducible, since `run_all.sh` runs all
-nine, but only by re-running and reading the output. Nothing detects when a
-number quoted from them has gone stale.
+Beyond the audit, the test suite enforces rules the audit cannot see:
 
-### Three block shuffles were inflating every gain figure
+| Rule | Why it exists |
+| --- | --- |
+| No script pins a timepoint range to a literal, by comparison or by stride | Five did, silently ignoring the configured window |
+| Every stated number matches the file that produced it | Numbers in four tables had drifted from their sources |
+| A script writing results at module level refuses to be imported | One import overwrote a real result with a smoke run |
+| Every script writing results takes `--output`, and uses it | Two exploratory runs destroyed published files |
+| Every stamped script appears in `run_all.sh` | A stamped file nothing regenerates goes stale forever |
+
+Each of these was written after the thing it prevents had already
+happened, which is the honest account: none was foreseen.
+
+### Three block shuffles are too few, and I got the reason wrong
 
 The grouping floor was averaged over 3 block shuffles, and at that count the
-gain figures moved by up to 0.1 between time steps. Raising it to 15 did not
-just steady them, it moved them: **the floor came out higher, so every gain
-came out smaller.**
+gain figures moved by up to 0.1 between time steps. Raising it to 15 steadied
+them and also moved them, in this instance so that the floor came out higher
+and the gain smaller.
 
 For CL640 Intensity, pyroptosis versus control at a time step of 4:
 

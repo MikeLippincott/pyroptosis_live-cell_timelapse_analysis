@@ -2080,3 +2080,42 @@ def test_every_stamped_script_can_redirect_its_output():
         "these scripts take --output but never use it, which promises a "
         "protection that is not there:\n  " + "\n  ".join(unwired)
     )
+
+
+def test_the_readme_does_not_assert_the_retracted_bias_claim():
+    """A heading is a claim, and this one outlived its correction.
+
+    "Three block shuffles were inflating every gain figure" stood as a
+    section heading for hours after the body beneath it had been rewritten
+    to say the opposite: the floor estimate is unbiased and merely noisy.
+    A reader skimming headings would have taken away the retracted claim.
+
+    This is the fourth time in this repository that a correction landed in
+    one place while the original survived in another, and the first three
+    were caught by reading. Headings are checked here because they are
+    what a skim reads.
+    """
+    from utils.config import repo_root
+
+    root = repo_root()
+    retracted = [
+        "were inflating every gain",
+        "underestimated the floor by",
+        "systematic bias, not noise",
+    ]
+
+    offenders = []
+    for path in [root / "README.md", *sorted(root.glob("*/README.md"))]:
+        text = path.read_text()
+        for line in text.splitlines():
+            if not line.startswith("#"):
+                continue
+            for phrase in retracted:
+                if phrase in line:
+                    offenders.append(f"{path.parent.name or 'root'}: {line}")
+
+    assert not offenders, (
+        "these headings assert a claim the repository retracted: the "
+        "grouping-floor estimate is unbiased and noisy, not biased low.\n  "
+        + "\n  ".join(offenders)
+    )
