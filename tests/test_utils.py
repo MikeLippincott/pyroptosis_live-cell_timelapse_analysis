@@ -1928,7 +1928,7 @@ def test_the_specification_sweep_table_matches_its_file():
     ):
         row = re.search(
             rf"^\| {re.escape(row_label)} \| ([+-][\d.]+) \| ([+-][\d.]+) \| "
-            rf"([+-][\d.]+) \|",
+            rf"([+-][\d.]+) \| \*{{0,2}}(<?[\d.]+)\*{{0,2}} \|",
             readme,
             re.MULTILINE,
         )
@@ -1947,6 +1947,29 @@ def test_the_specification_sweep_table_matches_its_file():
             assert abs(stated - actual) < 0.002, (
                 f"the sweep table states {row_label} {name} as {stated:+.3f} "
                 f"but the file gives {actual:+.3f}"
+            )
+
+        # The p column was uncovered too: the regex stopped at the
+        # difference. "<0.001" is a bound rather than a value, so it is
+        # checked as one.
+        actual_p = float(
+            frame.loc[
+                (frame["class_set"] == class_set)
+                & (frame["feature_set"] == "single_marker"),
+                "p_value",
+            ].iloc[0]
+        )
+        stated_p = row.group(4)
+        if stated_p.startswith("<"):
+            bound = float(stated_p[1:])
+            assert actual_p < bound, (
+                f"the sweep table states {row_label} p as {stated_p} but "
+                f"the file gives {actual_p:.6f}, which is not below it"
+            )
+        else:
+            assert abs(float(stated_p) - actual_p) < 0.002, (
+                f"the sweep table states {row_label} p as {stated_p} but "
+                f"the file gives {actual_p:.4f}"
             )
 
 
@@ -3049,3 +3072,121 @@ def test_the_main_readme_position_table_matches_its_file():
         f"the main README says the real labels add {stated_gain:+.3f}, but "
         f"plate_position.parquet gives {gain:+.3f}"
     )
+
+
+def test_the_early_late_table_matches_its_file_in_both_readmes():
+    """The most-quoted table in the repo was covered by nothing.
+
+    test_the_readme_table_matches_the_file_that_produced_it reads like it
+    guards this, and does not: it scopes to the "Real | Grouping floor |
+    Gain | p" table further down. Perturbing every cell of this one found
+    all seven uncovered, in the table whose numbers the top-level summary
+    leads with.
+
+    The table appears in two READMEs with different row labels and a
+    different header, so both copies are checked here. One file quoted in
+    two places is how the plate-position row drifted, and this is the same
+    shape with more readers.
+    """
+    import re
+
+    from utils.config import repo_root
+    from utils.results import describe_path, read_results
+
+    path = (
+        repo_root()
+        / "4.predicting_cell_death_mode"
+        / "results"
+        / "death_mode_over_time.parquet"
+    )
+    if not path.is_file():
+        pytest.skip("the headline results file has not been generated yet")
+    frame = read_results(path)
+
+    # Row label to feature set, per README. The labels differ between them.
+    copies = (
+        (
+            repo_root() / "4.predicting_cell_death_mode" / "README.md",
+            {"HCI": "hci", "SYTOX": "single_marker", "shape only": "shape"},
+        ),
+        (
+            repo_root() / "README.md",
+            {
+                "HCI": "hci",
+                "HCI + SYTOX": "hci_and_single_marker",
+                "SYTOX": "single_marker",
+                "shape only": "shape",
+            },
+        ),
+    )
+    for readme_path, labels in copies:
+        # Both files are called README.md, so name the copy by its
+        # directory or the failure cannot say which one drifted.
+        where = describe_path(readme_path)
+        readme = readme_path.read_text()
+        start = readme.find("| Feature set | Early")
+        assert start != -1, (
+            f"{where} no longer carries the early/late table"
+        )
+        section = readme[start : start + 700]
+
+        for label, feature_set in labels.items():
+            subset = frame[frame["feature_set"] == feature_set]
+            assert not subset.empty, (
+                f"death_mode_over_time.parquet has no {feature_set} rows, "
+                f"which {where} quotes as '{label}'"
+            )
+            row = re.search(
+                rf"^\| {re.escape(label)} \| ([\d.]+) \| ([\d.]+) \| "
+                rf"tp (\d+) \|",
+                section,
+                re.MULTILINE,
+            )
+            assert row, (
+                f"{where} has no early/late row for '{label}'"
+            )
+            early = subset[subset["Metadata_Time"] < 100][
+                "balanced_accuracy"
+            ].mean()
+            late = subset[subset["Metadata_Time"] >= 100][
+                "balanced_accuracy"
+            ].mean()
+            reached = subset[subset["balanced_accuracy"] >= 0.8][
+                "Metadata_Time"
+            ]
+            for name, stated, actual in (
+                ("early mean", float(row.group(1)), early),
+                ("late mean", float(row.group(2)), late),
+            ):
+                assert abs(stated - actual) < 0.002, (
+                    f"{where}: '{label}' states a {name} of "
+                    f"{stated:.3f} but the file gives {actual:.3f}"
+                )
+            assert not reached.empty, (
+                f"{where} quotes a first-reaches-0.8 timepoint "
+                f"for '{label}', but the file never reaches 0.8"
+            )
+            assert int(row.group(3)) == int(reached.min()), (
+                f"{where}: '{label}' says 0.8 is first reached "
+                f"at tp {row.group(3)}, the file says tp "
+                f"{int(reached.min())}"
+            )
+
+        # The null row carries one value and no onset.
+        null_row = re.search(
+            r"^\| shuffled (?:labels \(null\)|null) \| ([\d.]+) \|",
+            section,
+            re.MULTILINE,
+        )
+        assert null_row, (
+            f"{where} has no shuffled-null row in the "
+            "early/late table"
+        )
+        early_null = frame[frame["Metadata_Time"] < 100][
+            "null_accuracy"
+        ].mean()
+        assert abs(float(null_row.group(1)) - early_null) < 0.002, (
+            f"{where} states a shuffled null of "
+            f"{null_row.group(1)} but the early-window null pooled over "
+            f"the feature sets is {early_null:.4f}"
+        )
