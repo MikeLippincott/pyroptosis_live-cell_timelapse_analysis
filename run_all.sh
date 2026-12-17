@@ -2,8 +2,9 @@
 # Reproduce the whole analysis, in order.
 #
 # Usage:
-#   bash run_all.sh            # run every module
-#   bash run_all.sh --quick    # coarser time steps and fewer permutations
+#   bash run_all.sh                   # run every module
+#   bash run_all.sh --quick           # smoke test; OVERWRITES the results
+#   bash run_all.sh --quick --force   # the same, without the confirmation
 #
 # Each module writes to its own results/ and figures/ directories.
 # The analysis window in config/ applies to every module: change it once
@@ -20,10 +21,38 @@ if [ ! -x "$PYTHON" ]; then
 fi
 
 # --quick trades resolution for speed, for a smoke test of the pipeline.
+#
+# It OVERWRITES the results with coarse ones. That is worth stating loudly:
+# a smoke-resolution results file looks exactly like a full one, and a
+# figure built from it looks finished. check_results.py flags it afterwards,
+# but a person who runs --quick to check the plumbing should know before
+# it happens, not after.
+QUICK=0
 if [ "${1:-}" = "--quick" ]; then
+    QUICK=1
     TIME_STEP=48
     NULL_REPEATS=5
     MAP_NULL=50
+    echo "=============================================="
+    echo " SMOKE TEST: --quick"
+    echo "=============================================="
+    echo "This checks that the pipeline runs. It OVERWRITES every results"
+    echo "file with a coarse version that cannot be published."
+    echo "Re-run 'bash run_all.sh' with no arguments to restore them."
+    echo
+    if [ -t 0 ]; then
+        read -r -p "Overwrite the results with a smoke run? [y/N] " reply
+        case "$reply" in
+            [yY]*) ;;
+            *) echo "Nothing was changed."; exit 0 ;;
+        esac
+    elif [ "${2:-}" != "--force" ]; then
+        # Nothing can answer a prompt here, so refuse rather than destroy
+        # results a script or a background run did not mean to touch.
+        echo "Refusing: --quick overwrites the results and nothing can"
+        echo "confirm that here. Re-run as: bash run_all.sh --quick --force"
+        exit 1
+    fi
 else
     TIME_STEP=8
     NULL_REPEATS=20
@@ -88,4 +117,9 @@ echo "=============================================="
 "$PYTHON" check_results.py
 
 echo
-echo "Done. Figures are in each module's figures/ directory."
+if [ "$QUICK" -eq 1 ]; then
+    echo "SMOKE TEST COMPLETE. The results above are too coarse to publish."
+    echo "Run 'bash run_all.sh' with no arguments to produce real ones."
+else
+    echo "Done. Figures are in each module's figures/ directory."
+fi
