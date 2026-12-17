@@ -30,8 +30,34 @@ The full plan and the open questions are in [ANALYSIS_PLAN.md](ANALYSIS_PLAN.md)
 
 ## The headline, at the confidence the data supports
 
-**Before cells visibly rupture, HCI carries substantially more death-mode
-information than SYTOX.** Comparing pyroptosis against apoptosis, where both
+**Before cells visibly rupture, HCI sees PYROPTOSIS earlier than SYTOX
+does. It does not see apoptosis earlier.**
+
+`specification_sweep.py` scores each feature set's gain above its own
+grouping floor under all four class sets, early only:
+
+| Class set | HCI gain | SYTOX gain | difference | p |
+| --- | --- | --- | --- | --- |
+| all three | +0.105 | -0.050 | +0.155 | <0.001 |
+| pyroptosis / apoptosis | +0.137 | +0.047 | +0.090 | 0.011 |
+| **pyroptosis / control** | **+0.221** | -0.065 | **+0.285** | 0.002 |
+| **apoptosis / control** | **+0.012** | -0.014 | +0.026 | 0.222 |
+
+HCI separates pyroptosis from control by +0.221 above its floor and
+apoptosis from control by +0.012. Its raw accuracy on apoptosis against
+control is 0.830, which reads as strong until the floor is read: 0.818 of
+it is reachable from replicate grouping alone.
+
+So the early advantage is not a general sensitivity to dying cells.
+**Everything HCI detects early is carried by the pyroptosis signal**, and
+neither readout tells staurosporine-treated wells from controls early.
+That fits what the dyes report, since pyroptosis involves rapid membrane
+permeabilization and swelling while early apoptosis is subtler.
+
+The claim this supports is narrower and more defensible than the one the
+module started with.
+
+### The general form of the comparison Comparing pyroptosis against apoptosis, where both
 conditions sit in adjacent plate blocks so the layout helps each equally,
 HCI gains +0.082 above its own grouping floor early against SYTOX's +0.028,
 a difference of +0.054 with HCI ahead at 77% of timepoints, p = 0.013.

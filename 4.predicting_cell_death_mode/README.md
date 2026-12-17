@@ -173,6 +173,22 @@ floor estimate. In this cleaner comparison SYTOX does carry early
 information, just less than HCI. The HCI advantage survives; its size and
 its description do not.
 
+## The advantage is specific to pyroptosis
+
+Run `python scripts/specification_sweep.py`. Early gain above each feature
+set's own floor, under all four class sets:
+
+| Class set | HCI | SYTOX | difference | p |
+| --- | --- | --- | --- | --- |
+| all three | +0.105 | -0.050 | +0.155 | <0.001 |
+| pyroptosis / apoptosis | +0.137 | +0.047 | +0.090 | 0.011 |
+| pyroptosis / control | +0.221 | -0.065 | +0.285 | 0.002 |
+| apoptosis / control | +0.012 | -0.014 | +0.026 | 0.222 |
+
+The advantage survives three of four class sets. The fourth is the
+finding: HCI does not separate apoptosis from control early. Its raw
+accuracy there is 0.830 against a floor of 0.818.
+
 ## The caution that matters most
 
 The absolute accuracies are inflated by the plate layout, and the inflation
