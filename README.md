@@ -5,6 +5,52 @@ Analysis of live-cell timelapse image-based profiles of pyroptosis in acute myel
 Upstream image processing and profiling (illumination correction, segmentation, tracking, CellProfiler, CytoTable, pycytominer) is in the sibling repository `pyroptosis_live-cell_timelapse`.
 This repository starts from the processed profiles.
 
+## The imaging interval is 10 minutes, and it is now confirmed
+
+This was the longest-standing open question in the repository, and it is
+answered from the microscope's own acquisition protocol rather than from a
+README:
+
+    raw_data/plate_2/MeasurementProtocol.xml
+      <icm:TimelapsSetting icm:Interval="PT10M" icm:Iteration="288" ...>
+
+`PT10M` is an ISO 8601 duration of ten minutes. `Iteration="288"` matches
+both the 288 timepoints in the profiles and `SizeT="288"` in
+`MeasurementResult.ome.xml`, so two independent fields agree with it.
+
+**The run is 288 frames at 10 minutes: 48 hours.** This contradicts the
+upstream README's roughly 109 frames over 20 hours, and the instrument's
+protocol is the stronger source, being what the microscope was told to do.
+
+`config/analysis_config.yaml` now carries `minutes_per_timepoint: 10` with
+`minutes_per_timepoint_is_confirmed: true` and the file it came from.
+
+### Every timing claim in this file, in real time
+
+| Claim | timepoints | hours |
+| --- | --- | --- |
+| the whole run | 288 | **48.0** |
+| module 1's proposed clean window | 1-69 | **11.5** |
+| HCI first reaches 0.8 accuracy | 49 | 8.2 |
+| SYTOX first reaches 0.8 | 89 | 14.8 |
+| **HCI's lead over SYTOX** | **40** | **6.7** |
+| the early window boundary | 100 | 16.7 |
+| HCI median departure (module 3) | 40 | 6.7 |
+| SYTOX median departure | 18 | 3.0 |
+| nigericin 3 + LPS onset spread | 101 | 16.8 |
+
+**HCI reaches usable accuracy about 6.7 hours before SYTOX does.** That is
+the claim in the units the experiment was run in.
+
+### It also settles a question module 3 deliberately left open
+
+Module 3 counted SYTOX departure calls at timepoint 10 or earlier without
+judging them, because the interval was unknown. **Timepoint 2 is 20 minutes
+after imaging starts, and timepoint 10 is 1.7 hours.** A SYTOX departure 20
+minutes in is not pyroptotic death; it is noise. That supports the reading
+already reached on other grounds, that SYTOX's apparent extra sensitivity
+is false-positive calls in quiet wells.
+
 ## Hypothesis
 
 High-content imaging (HCI) stains (ChromaLIVE 488, ChromaLIVE 640, NucleoLive) outperform a single marker (SYTOX Green).

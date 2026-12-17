@@ -15,11 +15,24 @@ data:
   default_profile: feature_selected
 
 time:
-  # Minutes per timepoint. UNCONFIRMED: the upstream README says ~11 min,
-  # but the data has 288 timepoints over a stated 20 h. Until this is
-  # confirmed, modules plot frame numbers and use this only for labels.
-  minutes_per_timepoint: null
-  minutes_per_timepoint_is_confirmed: false
+  # Minutes per timepoint. CONFIRMED from the microscope's own acquisition
+  # protocol, not from a README:
+  #
+  #   raw_data/plate_2/MeasurementProtocol.xml
+  #     <icm:TimelapsSetting icm:Interval="PT10M" icm:Iteration="288" ...>
+  #
+  # PT10M is an ISO 8601 duration of 10 minutes, and Iteration="288"
+  # matches both the 288 timepoints in the profiles and SizeT="288" in
+  # MeasurementResult.ome.xml. So the run is 288 frames at 10 minutes,
+  # which is 2880 minutes, or 48 hours.
+  #
+  # This contradicts the upstream README's roughly 109 frames over 20 h.
+  # The instrument's protocol is the stronger source: it is what the
+  # microscope was told to do, and two independent fields in the raw data
+  # agree with it.
+  minutes_per_timepoint: 10
+  minutes_per_timepoint_is_confirmed: true
+  confirmed_from: raw_data/plate_2/MeasurementProtocol.xml icm:TimelapsSetting
 
 # Fallback analysis window, used when config/analysis_window.yaml is absent.
 # Timepoints are 1-indexed and inclusive.
