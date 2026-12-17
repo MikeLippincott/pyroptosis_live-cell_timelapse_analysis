@@ -61,6 +61,7 @@ from utils.data_loading import (  # noqa: E402
     load_profiles,
 )
 from utils.labels import add_treatment_columns  # noqa: E402
+from utils.results import write_results  # noqa: E402
 
 CHANNEL = "CL640"
 FAMILY = "Intensity"
@@ -76,6 +77,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--max-timepoint", type=int, default=69)
     parser.add_argument("--top", type=int, default=5)
+    parser.add_argument(
+        "--profile",
+        default="normalized",
+        help=(
+            "normalized gives every channel 465 features, which is what "
+            "makes a cross-channel comparison fair. feature_selected does "
+            "not, so a channel difference there can be a count difference."
+        ),
+    )
     return parser.parse_args(argv)
 
 
@@ -89,7 +99,7 @@ def main(argv: list[str] | None = None) -> int:
     metadata_wanted = [c for c in TREATMENT_COLUMNS if c in all_columns]
     frame = load_profiles(
         config,
-        profile="normalized",
+        profile=args.profile,
         columns=features + metadata_wanted,
         apply_window=True,
     )
@@ -125,8 +135,19 @@ def main(argv: list[str] | None = None) -> int:
     for column, value in difference.items():
         grouped[measure_of(column)].append(value)
     print("\n  By measure, averaged across compartments:")
+    rows = []
     for measure in sorted(grouped, key=lambda m: np.mean(grouped[m])):
-        print(f"    {np.mean(grouped[measure]):+.2f}  {measure}")
+        mean_shift = float(np.mean(grouped[measure]))
+        print(f"    {mean_shift:+.2f}  {measure}")
+        rows.append(
+            {
+                "measure": measure,
+                "mean_difference_sd": mean_shift,
+                "n_features": len(grouped[measure]),
+                "channel": CHANNEL,
+                "family": FAMILY,
+            }
+        )
 
     # A mean shift is not evidence a feature is diagnostic. Check the wells.
     print(
@@ -158,6 +179,23 @@ def main(argv: list[str] | None = None) -> int:
             "39 features, not from any one being diagnostic, so there is no "
             "single measurement here to take to the bench."
         )
+    for row in rows:
+        row["n_separating_wells_completely"] = len(separating)
+    out = write_results(
+        pd.DataFrame(rows),
+        Path(__file__).resolve().parents[1] / "results" / "intensity_direction.parquet",
+        config.window,
+        {
+            "max_timepoint": args.max_timepoint,
+            "top": args.top,
+            "profile": args.profile,
+            "channel": CHANNEL,
+            "family": FAMILY,
+            "floor_corrected": False,
+        },
+    )
+    print(f"\n  Wrote {out.relative_to(Path.cwd())}")
+
     print(
         "\n  These mean differences are NOT floor-corrected, unlike the gain "
         "numbers elsewhere in this module. A difference between blocked "

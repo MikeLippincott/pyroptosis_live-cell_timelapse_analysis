@@ -555,6 +555,23 @@ running the whole thing end to end would have shown it: every individual
 script was correct, and the audit was correct, and the wiring between them
 was not.
 
+### The audit is green, and what that did and did not prove
+
+With the headline regenerated at 15 block shuffles, `check_results.py
+--strict` reports **every results file and figure matches the window in
+force**, and `run_all.sh` now ends on that check, so the pipeline can no
+longer report success without it.
+
+One honest caveat about the shuffle guard. It demands at least 10 block
+shuffles **per comparison**, and the headline file averages 36 timepoints,
+so it was already pooling many shuffle fits. The +0.05 floor bias that
+motivated the guard was measured on a single-comparison cross-check at 3
+shuffles, where nothing averages it away. The guard is therefore stricter
+than it needs to be for averaged files and exactly right for the
+cross-checks, and it is left strict: loosening a guard so a file passes is
+the wrong direction, and raising the pipeline's shuffle count was the
+correct fix in any case.
+
 ### The audit now catches a thinly estimated floor
 
 A coarse time step at least shows up as a jagged curve. **A thin floor shows
