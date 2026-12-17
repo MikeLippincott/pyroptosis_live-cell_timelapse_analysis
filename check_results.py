@@ -160,6 +160,8 @@ def describe_json(path: Path, wanted: tuple[int, int]) -> tuple[str, list[str]]:
     while twelve lesser parquet files were checked every run. Module 4's
     recorded no window at all.
     """
+    import json as _json
+
     from utils.results import json_window
 
     found = json_window(path)
@@ -172,7 +174,48 @@ def describe_json(path: Path, wanted: tuple[int, int]) -> tuple[str, list[str]]:
             f"computed over timepoints {found[0]}-{found[1]}, "
             f"but {wanted[0]}-{wanted[1]} is in force"
         )
-    return ("stale" if problems else "ok"), problems
+
+    notes = []
+
+    # A permutation p-value cannot fall below 1/(repeats + 1). When every
+    # reported p sits exactly there, the test has said "better than every
+    # shuffle I tried" and nothing more precise. Reading 0.0476 as a
+    # measured value just under 0.05 would be wrong in both directions:
+    # the true p may be far smaller, and the evidence may be far thinner.
+    try:
+        with path.open(encoding="utf-8") as handle:
+            payload = _json.load(handle)
+    except (OSError, ValueError):
+        return ("stale" if problems else "ok"), problems
+
+    repeats = (payload.get("_meta", {}).get("settings") or {}).get("null_repeats")
+    if isinstance(repeats, int) and repeats > 0:
+        floor = 1.0 / (repeats + 1)
+        at_floor = [
+            name
+            for name, body in payload.items()
+            if isinstance(body, dict)
+            and isinstance(body.get("null_p_value"), (int, float))
+            and abs(body["null_p_value"] - floor) < 1e-9
+        ]
+        if at_floor:
+            notes.append(
+                f"every p-value for {', '.join(sorted(at_floor))} is "
+                f"{floor:.4f}, which is 1/({repeats}+1), the smallest a "
+                f"{repeats}-shuffle permutation test can report. It means "
+                "'beat every shuffle', not 'p just under 0.05'. Raise "
+                "--null-repeats to measure it"
+            )
+
+    if problems:
+        return "stale", problems + notes
+    if notes:
+        # Not stale: the window is right and the number is correct, just
+        # imprecise. Saying so beats blocking the pipeline over it, since
+        # the per-well table it describes is already documented as
+        # saturating at 1.000 and is not the module's headline.
+        return "aside", notes
+    return "ok", []
 
 
 def find_figures() -> list[Path]:
@@ -268,7 +311,12 @@ def main(argv: list[str] | None = None) -> int:
             status, problems = describe_json(path, wanted)
             if status in {"stale", "OLD"} and worst == "ok":
                 worst = "stale" if status == "stale" else "unstamped"
-            marker = {"ok": "ok   ", "stale": "STALE", "OLD": "OLD  "}[status]
+            marker = {
+                "ok": "ok   ",
+                "aside": "aside",
+                "stale": "STALE",
+                "OLD": "OLD  ",
+            }[status]
             print(f"  {marker} {path.relative_to(repo_root())}")
             for problem in problems:
                 print(f"         {problem}")

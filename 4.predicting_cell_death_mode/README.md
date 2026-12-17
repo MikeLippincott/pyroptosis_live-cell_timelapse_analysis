@@ -52,6 +52,19 @@ hypothesis is demonstrated rather than argued.
 | no time feature | otherwise the model answers "it is late, so it is dead" |
 | score per timepoint | pooled over the timelapse every feature set reaches 1.000 and the measure saturates |
 
+Two numbers in the pooled table are at a floor rather than measured, and
+both say less than they appear to:
+
+- **Accuracy 1.000** for HCI *and* for shape. Pooled over the whole
+  timelapse the task is too easy to separate the feature sets, which is
+  why everything here is scored per timepoint instead.
+- **p = 0.0476** for all four sets, which is exactly 1/(20+1), the
+  smallest a 20-shuffle permutation test can report. It means "better
+  than every shuffle tried", not "p just under 0.05": the true value may
+  be far smaller, and the evidence may be far thinner. `--null-repeats`
+  sets how precisely it can be measured, and the audit now says so
+  whenever every p sits on that floor.
+
 Trained on DMSO, nigericin + LPS and staurosporine. Flagellin, thapsigargin
 and every UM5856 arm are held out and predicted.
 

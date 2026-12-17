@@ -502,6 +502,7 @@ Beyond the audit, the test suite enforces rules the audit cannot see:
 | Reading outside the shared window is justified in the code | Three do it on purpose; a fourth should have to argue for it |
 | A script whose module quotes an effect size writes it to a stamped file | Three printed their numbers and wrote nothing |
 | The audit reads every format that appears under `results/` | The two most-quoted result sets were JSON, which it ignored |
+| A p-value sitting on its permutation floor is reported as such | All four pooled p-values were 1/21 and read as "just under 0.05" |
 
 A refactor is checked by re-running a script at its **published settings**,
 read from the stamp, and diffing every numeric column against the file on
