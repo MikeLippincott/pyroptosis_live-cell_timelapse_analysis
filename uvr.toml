@@ -1,0 +1,35 @@
+[project]
+name = "pyroptosis-live-cell-timelapse-analysis"
+r_version = ">=4.4.3"
+
+[dependencies]
+IRkernel = "*"
+PMA = "*"
+RColorBrewer = "*"
+VennDiagram = "*"
+arrow = "*"
+circlize = "*"
+coop = "*"
+cowplot = "*"
+devtools = "*"
+dplyr = "*"
+ggVennDiagram = "*"
+ggplot2 = "*"
+ggrastr = "*"
+ggrepel = "*"
+ggupset = "*"
+ggvenn = "*"
+hrbrthemes = "*"
+lsa = "*"
+magick = "*"
+patchwork = "*"
+pheatmap = "*"
+platetools = "*"
+tidyr = "*"
+tm = "*"
+
+[dependencies.ComplexHeatmap]
+bioc = true
+
+[dependencies.kBET]
+git = "theislab/kBET"

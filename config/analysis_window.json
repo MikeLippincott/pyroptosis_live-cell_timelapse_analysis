@@ -1,0 +1,6 @@
+{
+  "start_timepoint": 1,
+  "end_timepoint": 288,
+  "minutes_per_timepoint": 10.0,
+  "note": "The active analysis window, read by every module through utils.profiles.load_window. Default is the whole acquisition. Module 1 writes a *recommendation* to 1.assess_photobleaching_and_clean/results/window_recommendation.json but never edits this file; change it by hand. minutes_per_timepoint is nominal: MeasurementProtocol.xml on the NAS gives Interval=PT10M, Iteration=288."
+}

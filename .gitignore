@@ -8,6 +8,7 @@ __pycache__/
 
 # Distribution / packaging
 .Python
+.vscode/
 build/
 develop-eggs/
 dist/
@@ -153,6 +154,7 @@ activemq-data/
 .env
 .envrc
 .venv
+.uvr
 env/
 venv/
 ENV/
@@ -227,3 +229,11 @@ data/
 __pycache__/
 *.pyc
 .pytest_cache/
+
+# gitignore the results
+0.download_data/results
+1.assess_photobleaching_and_clean/results
+2.EDA/results
+3.compare_sytox_to_CL/results
+4.predicting_cell_death_mode/results
+5.predicting_channel/results
