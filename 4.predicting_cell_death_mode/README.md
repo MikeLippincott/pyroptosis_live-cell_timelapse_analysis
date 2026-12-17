@@ -406,10 +406,13 @@ the per-timepoint analysis is for:
 | HCI | 0.744 | 0.651 | +0.092 | 0.0031 |
 | SYTOX | 0.517 | 0.571 | -0.054 | 0.9293 |
 
-These four numbers are checked against
+Every number in that table, the p-values included, is checked against
 `results/death_mode_over_time.parquet` by a test, because they were already
 found drifting once: the floors above read 0.659 and 0.579 while the file
-said 0.651 and 0.571, left over from an earlier run.
+said 0.651 and 0.571, left over from an earlier run. The sentence used to
+say "these four numbers" while the test's pattern stopped at the gain
+column, so the two p-values it names were covered by nothing. A claim
+about what is tested is worth no more than the test behind it.
 
 SYTOX scores BELOW its own grouping floor early: moving the labels between
 treatments beats the real labels, so SYTOX carries no death-mode

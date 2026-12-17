@@ -1589,16 +1589,22 @@ def test_the_readme_table_matches_the_file_that_produced_it():
         # matched the first | HCI | row anywhere in the file, which is a
         # different table, and the mismatch it reported was its own bug.
         section = readme[readme.index("| Feature set | Real | Grouping floor | Gain | p |"):]
+        # Four columns, not three. The p column used to sit outside this
+        # pattern, so the README's own sentence below the table, saying
+        # these numbers are checked by a test, was true of the accuracy,
+        # the floor and the gain but not of the p-value beside them.
         row = re.search(
-            rf"^\| {label} \| ([\d.]+) \| ([\d.]+) \| ([+-][\d.]+) \|",
+            rf"^\| {label} \| ([\d.]+) \| ([\d.]+) \| ([+-][\d.]+) \| "
+            rf"([\d.]+) \|",
             section,
             re.MULTILINE,
         )
         assert row, f"the early-window table has no {label} row"
-        stated_accuracy, stated_floor, stated_gain = (
+        stated_accuracy, stated_floor, stated_gain, stated_p = (
             float(row.group(1)),
             float(row.group(2)),
             float(row.group(3)),
+            float(row.group(4)),
         )
 
         group = early[early["feature_set"] == feature_set]
@@ -1606,10 +1612,20 @@ def test_the_readme_table_matches_the_file_that_produced_it():
         actual_floor = group["block_accuracy"].mean()
         actual_gain = actual_accuracy - actual_floor
 
+        from scipy import stats as _stats
+
+        actual_p = float(
+            _stats.wilcoxon(
+                group["balanced_accuracy"] - group["block_accuracy"],
+                alternative="greater",
+            ).pvalue
+        )
+
         for name, stated, actual in (
             ("accuracy", stated_accuracy, actual_accuracy),
             ("floor", stated_floor, actual_floor),
             ("gain", stated_gain, actual_gain),
+            ("p value", stated_p, actual_p),
         ):
             assert abs(stated - actual) < 0.002, (
                 f"module 4's README states a {label} {name} of {stated:.3f} "
