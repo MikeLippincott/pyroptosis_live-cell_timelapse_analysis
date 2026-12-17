@@ -81,11 +81,6 @@ def feature_columns(columns: list[str]) -> list[str]:
     return [c for c in columns if not c.startswith(METADATA_PREFIX)]
 
 
-def metadata_columns(columns: list[str]) -> list[str]:
-    """Return the metadata columns."""
-    return [c for c in columns if c.startswith(METADATA_PREFIX)]
-
-
 def channel_of(feature: str) -> str | None:
     """Return the channel a feature was measured in, or None for shape features.
 

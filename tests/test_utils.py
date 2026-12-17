@@ -2494,3 +2494,49 @@ def test_the_audit_globs_every_format_that_results_are_written_in():
         "check_results.py to read them, or record here why they are not "
         "results."
     )
+
+
+def test_utils_carries_no_function_nothing_calls():
+    """An unused public helper in utils is a claim nobody checks.
+
+    metadata_columns sat in data_loading.py unused. It was not harmful,
+    but it looked like part of the interface while no caller exercised it,
+    so nothing would have caught it breaking.
+
+    Scoped to utils on purpose: a script's own helpers are private to it,
+    and a test fixture exists to be unused by production code.
+    """
+    import ast
+
+    from utils.config import repo_root
+
+    root = repo_root()
+    defined: dict[str, str] = {}
+    for module in sorted((root / "utils").glob("*.py")):
+        for node in ast.parse(module.read_text()).body:
+            if isinstance(node, ast.FunctionDef) and not node.name.startswith("_"):
+                defined[node.name] = module.name
+
+    searched = (
+        list(root.glob("*/scripts/*.py"))
+        + list(root.glob("*.py"))
+        + list((root / "utils").glob("*.py"))
+        + list((root / "tests").glob("*.py"))
+    )
+    unused = []
+    for name, home in defined.items():
+        uses = 0
+        for path in searched:
+            source = path.read_text()
+            count = source.count(name)
+            # Its own definition does not count as a use.
+            if path.name == home:
+                count -= source.count(f"def {name}")
+            uses += count
+        if uses == 0:
+            unused.append(f"{home}: {name}")
+
+    assert not unused, (
+        "these public helpers in utils are never called, so they read as "
+        "interface while nothing exercises them:\n  " + "\n  ".join(unused)
+    )
