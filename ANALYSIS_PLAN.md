@@ -27,7 +27,7 @@ We hypothesize the HCI stains pick up biological signal **before** SYTOX uptake,
 | Fact | Effect |
 | --- | --- |
 | 45,792 rows = 40 wells x 4 FOV x 288 timepoints, minus one missing well-FOV. | A row is a well x FOV x timepoint, **not** a well x timepoint. |
-| **288 timepoints**, but the upstream README says every ~11 min for 20 h (about 109). | The real imaging interval is unknown. Time axes stay in frame numbers until it is confirmed. |
+| **288 timepoints at 10 minutes, so 48 hours.** CONFIRMED from the microscope's own protocol (`raw_data/plate_2/MeasurementProtocol.xml`, `icm:Interval="PT10M" icm:Iteration="288"`). | The upstream README's "every ~11 min for 20 h" (about 109 frames) is wrong. Figures carry hours on a second axis; `utils` withholds hours whenever the interval is not flagged confirmed. |
 | `consensus_profiles_*` files are **byte-identical** to `aggregate_profiles_*`. | The consensus step produced no distinct output. The download script skips them. |
 | **Well C3 FOV 1 is missing.** C3 is thapsigargin 1 uM. | C3 has 3 FOVs. |
 | Feature-selected file: 1,206 features. CL488 274, CL640 260, NucleoLive 275, SYTOX 256, shape-only 141. | Channel splits for the HCI vs SYTOX comparison are feasible. |
@@ -41,7 +41,7 @@ We hypothesize the HCI stains pick up biological signal **before** SYTOX uptake,
   Why it matters: (b) gives 4x the rows and better power, but the FOVs within a well are not independent, so any test that treats them as independent will report a p value that is too small.
 - **Q-G2** Which is the replicate unit for statistics: the well (3 wells per condition) or the FOV (12 per condition)? With 3 wells per condition, power is low.
 - **Q-G3** Which file is the default: feature-selected (1,206) or normalized (2,171)? Proposal: feature-selected for modules 2 to 4, normalized for module 1, because feature selection may have dropped the raw intensity features that photobleaching needs.
-- **Q-G4** What is the imaging interval? Needed for every time axis. Should I read it from the image file timestamps in the upstream repo?
+- **Q-G4 ANSWERED.** 10 minutes, 288 frames, 48 hours total, read from the acquisition protocol rather than from a README. Corroborated by `SizeT="288"` in `MeasurementResult.ome.xml`. Every duration below that said "20 h" was wrong by more than a factor of two.
 - **Q-G5** What is UM5856, and is pyroptosis expected to be NLRP3-dependent, so that MCC950 rescues it? This defines the specificity test.
 - **Q-G6** Environment: reuse the upstream repo's `uv` setup, or per-module conda environments as in the apoptosis analysis repo?
 - **Q-G7** Will code be ported from `live_cell_timelapse_apoptosis_analysis` (its UMAP, PCA and mAP modules), or written fresh?
@@ -70,7 +70,7 @@ Questions:
 2. **Phototoxicity** — the light damaged the cells, so they change or die. A biological effect, and a confounder.
 3. **Real biology** — the treatment changed the cells. The signal we want.
 
-**Why this is hard:** all three make the DMSO control drift over 20 h. Photobleaching lowers intensity. Phototoxicity can *raise* SYTOX (cells die from the light, not the drug). Both look like a treatment effect.
+**Why this is hard:** all three make the DMSO control drift over 48 h. Photobleaching lowers intensity. Phototoxicity can *raise* SYTOX (cells die from the light, not the drug). Both look like a treatment effect.
 
 **Proposed approach:**
 1. Per-channel intensity over time in the DMSO wells. Fit decay (exponential or linear on log intensity). Report half-life and percent loss at the last frame.
@@ -82,14 +82,14 @@ Questions:
 Questions about **why**:
 - **Q1.1 [blocker]** Do you already see photobleaching or phototoxicity in this data, or is this module a precaution? If you have seen it, in which channel?
 - **Q1.2** Which is the bigger worry? Bleaching weakens the signal, which costs sensitivity. Phototoxicity *creates* a false death signal, which costs validity. The second is worse for this project's claim.
-- **Q1.3** If the DMSO control shows real phototoxic death by 20 h, does that cap how late the analysis can run? Should the plan include "analysis window = frames 1 to N" as an output of this module?
+- **Q1.3** If the DMSO control shows real phototoxic death by 48 h, does that cap how late the analysis can run? Should the plan include "analysis window = frames 1 to N" as an output of this module?
 - **Q1.4** Is a corrected dataset a deliverable that modules 2 to 4 consume, or is this module only a report that justifies dropping features?
 
 Questions about **how**:
 - **Q1.5 [blocker]** Correct features, or just exclude them? Correcting intensity by a fitted DMSO curve assumes bleaching is the same in treated wells, which is false if treated cells die early and stop bleaching. Excluding is blunt but safe. Which do you prefer?
 - **Q1.6** Should the baseline come from DMSO wells only (4 wells), or from all wells' early timepoints, where nothing has happened yet?
 - **Q1.7** Texture and granularity features depend on intensity too. Same treatment as intensity features, or assessed separately?
-- **Q1.8** How do we tell phototoxicity from the normal growth and crowding of AML cells over 20 h? Do we have a no-imaging or lower-frequency control to compare against?
+- **Q1.8** How do we tell phototoxicity from the normal growth and crowding of AML cells over 48 h? Do we have a no-imaging or lower-frequency control to compare against?
 - **Q1.9** Should the fit be per well, per FOV, or pooled? Per FOV catches uneven illumination, but with 288 points per FOV the fits may overfit noise.
 - **Q1.10** What is the decision rule that ends this module? For example: "drop a channel's intensity features if DMSO loses more than 20 percent." Or a judgment call on the plots?
 - **Q1.11** Should SYTOX be treated differently? Its signal is *meant* to rise. Fitting a decay to it mixes bleaching with real death.
@@ -139,7 +139,7 @@ Since SYTOX is the label, this module is not about beating SYTOX at its own task
 5. Specificity: do the HCI features separate nigericin + LPS from staurosporine, where SYTOX cannot (both end in membrane rupture)?
 
 Questions about **why**:
-- **Q3.1 [blocker]** "Before" needs a unit. Are we claiming earliness in frames, in minutes, or as a fraction of the time to SYTOX onset? The last is most robust if the imaging interval stays uncertain.
+- **Q3.1 PARTLY ANSWERED.** The interval is confirmed, so earliness can be stated in minutes: the measured median lead of 22 frames is 3.7 hours. Which unit to *report* is still open, and a fraction of the time to SYTOX onset remains the more robust choice, because it does not depend on where the window ends.
 - **Q3.2** Which claim is the headline: **earlier** (a lead time) or **different** (separate information)? They need different figures and both are in the hypothesis.
 - **Q3.3** If HCI onset is earlier in all treatments including DMSO, that is drift, not detection. Is DMSO the negative control for this test?
 - **Q3.4** What lead time would be meaningful biologically? A lead of 2 frames may be statistically clear but scientifically irrelevant.

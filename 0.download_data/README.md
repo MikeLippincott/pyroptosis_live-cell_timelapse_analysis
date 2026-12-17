@@ -22,7 +22,11 @@ Copies `12.aggregate_profiles/plate_*/aggregate_profiles_*.parquet` (about
 1.3 GB) into `data/` at the repository root. `data/` is not tracked by git.
 
 The `consensus_profiles_*.parquet` files are skipped: on bandicoot they are
-byte-identical to the aggregate files, so copying them wastes space.
+byte-identical to the aggregate files, so copying them wastes space. This
+was **checked with `cmp`**, not inferred from their equal sizes, for both
+the normalized and the feature-selected pair. It is a fact about this
+source directory today, so re-check it if the upstream pipeline changes
+what consensus means.
 Single-cell stages 10 and 11 (about 500 GB) are not copied, because the
 analysis is well level.
 
