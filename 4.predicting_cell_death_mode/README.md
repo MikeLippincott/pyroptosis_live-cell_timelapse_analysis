@@ -79,9 +79,36 @@ SYTOX gives three, and two of them are the UM5856 arms that carry the
 disagreement. SYTOX's call on UM5856 at 3 uM holds in 56% of refits, which
 is barely a call at all.
 
-So the two readouts do not disagree as equals. The HCI story, that UM5856
-is pyroptotic and MCC950 rescues it, survives every refit. The SYTOX story
-that contradicts it does not survive its own.
+So on this measure the two readouts do not disagree as equals: the HCI
+story survives every refit and the SYTOX story contradicting it does not.
+
+### But that measure varies only one thing
+
+`held_out_specification_check.py` removes the control class and refits, so
+the model must choose between pyroptosis and apoptosis:
+
+| Compound | 3-class HCI call | 2-class HCI call |
+| --- | --- | --- |
+| **UM5856 10 uM** | **pyroptosis, 100%** | **apoptosis, 100%** |
+| UM5856 3 uM | pyroptosis, 100% | pyroptosis, 92% |
+| UM5856 10 + MCC950 | control, 100% | pyroptosis, 100% |
+| Flagellin 1 | control, 100% | pyroptosis, 100% |
+
+The call on UM5856 at 10 uM reverses completely, and both versions report
+100% agreement across leave-one-well-out refits. Refitting without a well
+and refitting without a class are different perturbations, and the
+stability measure never varied the second.
+
+Which model is right is a separate question, and the three-class one is
+probably the better fit here: control is a real possibility for several
+held-out compounds, and the forced binary choice assigns pyroptosis to
+compounds that are plainly quiet, such as the MCC950 rescue arms. So the
+three-class call is the one to report.
+
+The narrower point survives that. **A call that reverses under a defensible
+alternative specification is not robust**, whatever its leave-one-well-out
+agreement says. Treat UM5856 reading pyroptotic as a result from one model,
+not as a settled finding.
 
 Flagellin reads as control at both doses, so it appears not to have killed
 these cells.
