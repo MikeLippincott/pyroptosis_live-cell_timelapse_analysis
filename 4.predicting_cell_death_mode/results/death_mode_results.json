@@ -3,7 +3,7 @@
     "window_start": 1,
     "window_end": 288,
     "window_source": "default (no photobleaching assessment yet)",
-    "written_at": "2026-12-17T04:33:26",
+    "written_at": "2026-12-17T07:00:22",
     "settings": {
       "time_step": 8,
       "null_repeats": 20,
