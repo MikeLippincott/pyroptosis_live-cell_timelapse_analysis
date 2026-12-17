@@ -1543,3 +1543,69 @@ def test_the_plate_confound_is_recorded_where_it_is_read():
         "the plate confound must stay documented in the root README; it is "
         "the reason every headline number is a gain and not an accuracy"
     )
+
+
+def test_the_readme_table_matches_the_file_that_produced_it():
+    """A number typed into a README drifts silently from its source.
+
+    The audit checks that every results file matches the window in force.
+    Nothing checked that the READMEs match the results files, and they had
+    already come apart: module 4's early-window table gave grouping floors
+    of 0.659 and 0.579 while death_mode_over_time.parquet said 0.651 and
+    0.571, left over from a run with a different shuffle count.
+
+    That is the same class of error as the earlier "First holds 0.8"
+    column, which no script produced. A number in prose has no provenance
+    unless something re-derives it.
+    """
+    import re
+
+    import pandas as pd
+
+    from utils.config import repo_root
+
+    root = repo_root()
+    results = root / "4.predicting_cell_death_mode" / "results"
+    path = results / "death_mode_over_time.parquet"
+    if not path.is_file():
+        import pytest
+
+        pytest.skip("the headline results file has not been generated yet")
+
+    frame = pd.read_parquet(path)
+    early = frame[frame["Metadata_Time"] < 100]
+
+    readme = (root / "4.predicting_cell_death_mode" / "README.md").read_text()
+
+    for label, feature_set in (("HCI", "hci"), ("SYTOX", "single_marker")):
+        # Scope to the early-window table. The first attempt at this test
+        # matched the first | HCI | row anywhere in the file, which is a
+        # different table, and the mismatch it reported was its own bug.
+        section = readme[readme.index("| Feature set | Real | Grouping floor | Gain | p |"):]
+        row = re.search(
+            rf"^\| {label} \| ([\d.]+) \| ([\d.]+) \| ([+-][\d.]+) \|",
+            section,
+            re.MULTILINE,
+        )
+        assert row, f"the early-window table has no {label} row"
+        stated_accuracy, stated_floor, stated_gain = (
+            float(row.group(1)),
+            float(row.group(2)),
+            float(row.group(3)),
+        )
+
+        group = early[early["feature_set"] == feature_set]
+        actual_accuracy = group["balanced_accuracy"].mean()
+        actual_floor = group["block_accuracy"].mean()
+        actual_gain = actual_accuracy - actual_floor
+
+        for name, stated, actual in (
+            ("accuracy", stated_accuracy, actual_accuracy),
+            ("floor", stated_floor, actual_floor),
+            ("gain", stated_gain, actual_gain),
+        ):
+            assert abs(stated - actual) < 0.002, (
+                f"module 4's README states a {label} {name} of {stated:.3f} "
+                f"but the results file gives {actual:.3f}. Re-run the module "
+                "and update the table together."
+            )

@@ -5,7 +5,7 @@ early, and mAP rewards a well for resembling its own replicates. On this
 plate a treatment's replicates are adjacent, so "resembles its replicates"
 and "resembles its neighbours" are the same statement. Module 4 already
 found that the two feature sets do NOT share a grouping floor: HCI reaches
-0.659 from replicate structure alone against SYTOX's 0.579.
+0.651 from replicate structure alone against SYTOX's 0.571.
 
 That raises a specific worry. If HCI features simply carry more spatial
 information, then HCI's mAP advantage could be a position artifact rather

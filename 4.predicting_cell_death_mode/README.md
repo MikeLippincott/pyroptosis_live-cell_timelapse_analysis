@@ -292,8 +292,13 @@ window, where the claim rests, reverses it:
 
 | Feature set | Real | Grouping floor | Gain | p |
 | --- | --- | --- | --- | --- |
-| HCI | 0.744 | 0.659 | +0.085 | 0.0067 |
-| SYTOX | 0.517 | 0.579 | -0.061 | 0.92 |
+| HCI | 0.744 | 0.651 | +0.092 | 0.0031 |
+| SYTOX | 0.517 | 0.571 | -0.054 | 0.9293 |
+
+These four numbers are checked against
+`results/death_mode_over_time.parquet` by a test, because they were already
+found drifting once: the floors above read 0.659 and 0.579 while the file
+said 0.651 and 0.571, left over from an earlier run.
 
 SYTOX scores BELOW its own grouping floor early: moving the labels between
 treatments beats the real labels, so SYTOX carries no death-mode

@@ -209,8 +209,15 @@ def main(argv: list[str] | None = None) -> int:
     hci_accuracy = score(
         labelled, sets["hci"], "Metadata_death_mode", args.seed
     )
+    # SYTOX's pooled accuracy was quoted in the README with nothing
+    # computing it. Each feature set must be read against its own floor,
+    # so both halves of that comparison have to come from the same run.
+    sytox_accuracy = score(
+        labelled, sets["single_marker"], "Metadata_death_mode", args.seed
+    )
     print(f"  position only (row + column): {position_accuracy:.3f}")
     print(f"  HCI features:                 {hci_accuracy:.3f}")
+    print(f"  SYTOX features:               {sytox_accuracy:.3f}")
     if position_accuracy > 0.6:
         print(
             "  WARNING: position alone predicts the label well. The layout "
@@ -325,7 +332,10 @@ def main(argv: list[str] | None = None) -> int:
                         "grouping_floor": block_summary[name],
                         "gain_above_floor": accuracy - block_summary[name],
                     }
-                    for name, accuracy in [("hci", hci_accuracy)]
+                    for name, accuracy in [
+                        ("hci", hci_accuracy),
+                        ("single_marker", sytox_accuracy),
+                    ]
                 ),
             ]
         ),
