@@ -459,6 +459,20 @@ The conclusions are unchanged. CL640 Intensity stays strongly positive and
 significant; SYTOX Intensity stays strongly negative and above its floor at
 none of the timepoints.
 
+### The audit now catches a thinly estimated floor
+
+A coarse time step at least shows up as a jagged curve. **A thin floor shows
+up as nothing**: the gain is simply too large, and a reader has no way to
+see it from the number. So `check_results.py` now flags any results file
+whose settings record fewer than 10 block shuffles, and says which way the
+bias runs.
+
+Run against the repository as it stood when the guard was added, it flagged
+exactly the three files written before the correction:
+`channel_contribution.parquet`, `feature_family_contribution.parquet` and
+`death_mode_over_time.parquet`. That is an independent confirmation of
+which numbers were inflated, rather than my own list of them.
+
 ### The audit now catches an underpowered cross-check
 
 A one-sided Wilcoxon over n paired timepoints cannot return a p-value below

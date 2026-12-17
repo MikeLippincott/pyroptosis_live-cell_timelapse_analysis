@@ -1229,3 +1229,53 @@ def test_cross_checks_wire_their_flags_through_to_the_stamp():
             f"{name} must take its timepoints from narrowed_timepoints, "
             "which bounds any narrowing by the configured window"
         )
+
+
+def test_audit_flags_a_thinly_estimated_grouping_floor(tmp_path):
+    """Too few block shuffles inflate every gain, and silently.
+
+    A coarse time step at least shows up as a jagged curve. A thin floor
+    shows up as nothing: the gain is simply too large, and a reader has no
+    way to see it from the number. At 3 shuffles CL640 Intensity read
+    +0.262 against a floor of 0.478; at 15 it read +0.217 against 0.524.
+    Every gain this session reported before that correction was inflated by
+    roughly 0.05.
+    """
+    import importlib.util
+
+    import pandas as pd
+
+    from utils.config import AnalysisWindow, repo_root
+    from utils.results import write_results
+
+    spec = importlib.util.spec_from_file_location(
+        "check_results_shuffles", repo_root() / "check_results.py"
+    )
+    audit = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(audit)
+
+    window = AnalysisWindow(1, 288, "test", "test")
+    wanted = (window.start_timepoint, window.end_timepoint)
+
+    def written(shuffles: int) -> Path:
+        path = tmp_path / f"shuffles_{shuffles}.parquet"
+        write_results(
+            pd.DataFrame({"gain_above_floor": [0.26]}),
+            path,
+            window,
+            settings={
+                "time_step": 4,
+                "n_timepoints": 18,
+                "block_shuffles": shuffles,
+            },
+        )
+        return path
+
+    status, problems = audit.describe(written(3), wanted)
+    assert status == "stale"
+    assert any("block_shuffles=3" in p for p in problems)
+    # The message must say which way the bias runs, or a reader cannot tell
+    # whether to trust the number as a floor or a ceiling.
+    assert any("inflates" in p for p in problems)
+
+    assert audit.describe(written(15), wanted)[0] == "ok"

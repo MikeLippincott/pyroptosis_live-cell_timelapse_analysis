@@ -43,6 +43,14 @@ SMOKE_TIME_STEP = 16
 # is p = 0.001 at a step of 4.
 MIN_TIMEPOINTS_FOR_P = 8
 
+# Averaging too few block shuffles UNDERESTIMATES the grouping floor, and
+# every gain is measured against that floor, so the gain comes out
+# inflated. This is a bias, not noise: at 3 shuffles CL640 Intensity read
+# +0.262 against a floor of 0.478, and at 15 it read +0.217 against 0.524.
+# The audit flags a coarse time_step for the same reason; a thin floor is
+# worse, because a reader cannot see it in the number.
+MIN_BLOCK_SHUFFLES = 10
+
 
 def find_results() -> list[Path]:
     """Return every results parquet in the repository, sorted."""
@@ -95,6 +103,13 @@ def describe(path: Path, wanted: tuple[int, int]) -> tuple[str, list[str]]:
     if isinstance(step, int) and step > SMOKE_TIME_STEP:
         problems.append(
             f"time_step={step} is a smoke run, too coarse to publish"
+        )
+    shuffles = settings.get("block_shuffles")
+    if isinstance(shuffles, int) and shuffles < MIN_BLOCK_SHUFFLES:
+        problems.append(
+            f"block_shuffles={shuffles}, below {MIN_BLOCK_SHUFFLES}: too few "
+            "to pin the grouping floor, which UNDERESTIMATES it and so "
+            "inflates every gain in this file (about +0.05 at 3 shuffles)"
         )
     if not settings:
         problems.append("no settings stamp, so the resolution is unknown")
