@@ -195,10 +195,10 @@ its own floor**, with raw accuracy 0.830 against a floor of 0.837.
 ## CL640 carries it
 
 Run `python scripts/channel_contribution.py`. Pyroptosis versus control
-inside the clean window 1 to 69, each channel against its own floor: CL640
-+0.119 (p = 0.007), NucleoLive +0.063 (p = 0.066), CL488 +0.019
-(p = 0.261), shape +0.071 (p = 0.123), SYTOX -0.183. All three channels
-together reach +0.215, so the information is complementary.
+inside the clean window 1 to 69, each channel against its own floor over 15
+block shuffles: CL640 +0.100 (p = 0.014), NucleoLive +0.046 (p = 0.143),
+CL488 -0.004 (p = 0.551), shape +0.050 (p = 0.173), SYTOX -0.180. All three
+channels together reach +0.178, so the information is complementary.
 
 Over the wider early window shape reaches +0.181 and the picture is
 ambiguous; inside the clean window it collapses, which the +74.6% control
@@ -206,10 +206,10 @@ crowding predicts.
 
 ## Within CL640: intensity, and the matched control
 
-`feature_family_contribution.py`: CL640 Intensity, 39 features, +0.262
-(p = 0.001), beating all 455 CL640 features (+0.119) and all 1348 HCI
-features (+0.215). Texture +0.060, RadialDistribution +0.063, Granularity
--0.200.
+`feature_family_contribution.py`: CL640 Intensity, 39 features, +0.217
+(p = 0.001), beating all 455 CL640 features (+0.100) and all 1348 HCI
+features (+0.178). Texture +0.034, RadialDistribution +0.039, Granularity
+-0.197.
 
 `intensity_across_channels.py` holds the family fixed, floor over 15 block
 shuffles: CL640 +0.217 (p = 0.001), NucleoLive +0.062, CL488 -0.210,

@@ -74,18 +74,20 @@ control, inside module 1's proposed clean window of timepoints 1 to 69:
 
 | Channel | features | gain | p |
 | --- | --- | --- | --- |
-| CL488 | 460 | +0.019 | 0.261 |
-| **CL640** | 455 | **+0.119** | **0.007** |
-| NucleoLive | 433 | +0.063 | 0.066 |
-| SYTOX | 460 | -0.183 | 0.999 |
-| shape | 300 | +0.071 | 0.123 |
-| HCI, all three | 1348 | **+0.215** | 0.001 |
+| CL488 | 460 | -0.004 | 0.551 |
+| **CL640** | 455 | **+0.100** | **0.014** |
+| NucleoLive | 433 | +0.046 | 0.143 |
+| SYTOX | 460 | -0.180 | 0.999 |
+| shape | 300 | +0.050 | 0.173 |
+| HCI, all three | 1348 | **+0.178** | 0.003 |
 
-Run over the wider early window instead, shape alone reaches +0.181
-(p = 0.034) and the picture is ambiguous. Inside the clean window shape
-collapses to +0.071 and loses significance, which is what the +74.6%
-control crowding predicts, while **CL640 strengthens and is the only single
-channel that stays significant**.
+Floors over 15 block shuffles.
+
+Run over the wider early window instead, shape alone reaches +0.181 and the
+picture is ambiguous. Inside the clean window shape collapses to +0.050
+(p = 0.173), which is what the +74.6% control crowding predicts, while
+**CL640 remains the only single channel that stays significant**. CL488
+falls to -0.004: at a properly estimated floor it carries nothing at all.
 
 The three channels together still beat any one of them, +0.215 against
 +0.119, so the information is complementary rather than concentrated in
@@ -103,14 +105,16 @@ window, same comparison:
 
 | Family | features | gain | p |
 | --- | --- | --- | --- |
-| **Intensity** | 39 | **+0.262** | **0.001** |
-| Texture | 156 | +0.060 | 0.143 |
-| Granularity | 48 | -0.200 | 0.999 |
-| RadialDistribution | 212 | +0.063 | 0.056 |
-| CL640, all | 455 | +0.119 | 0.007 |
+| **Intensity** | 39 | **+0.217** | **0.001** |
+| Texture | 156 | +0.034 | 0.210 |
+| Granularity | 48 | -0.197 | 0.999 |
+| RadialDistribution | 212 | +0.039 | 0.084 |
+| CL640, all | 455 | +0.100 | 0.014 |
 
-**39 intensity features beat all 455 CL640 features and all 1348 HCI
-features.** Adding the other 416 dilutes the signal. So it lies in how much
+**39 intensity features beat all 455 CL640 features (+0.100) and all 1348
+HCI features (+0.178).** Adding the other 416 dilutes the signal. That
+survived the floor correction: both comparisons held when every figure in
+this table shrank. So it lies in how much
 CL640 signal a cell carries, not how that signal is spatially arranged.
 
 #### The matched control, which is the strongest test here
