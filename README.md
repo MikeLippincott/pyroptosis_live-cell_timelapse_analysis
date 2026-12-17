@@ -128,6 +128,40 @@ On multiplicity: CL640 was picked after seeing it win among 4 channels and
 Intensity among 4 families, so 16 comparisons. Bonferroni leaves p = 0.016.
 The matched comparison above was specified before it was run.
 
+### Which direction, and the limit of the mechanism story
+
+`intensity_direction.py` asks whether any one of those 39 features moves
+interpretably. In aggregate the pattern is coherent, pyroptosis minus
+control in SD units:
+
+| Rises | | Falls | |
+| --- | --- | --- | --- |
+| LowerQuartileIntensity | +0.27 | MassDisplacement | -0.16 |
+| MedianIntensity | +0.24 | StdIntensity | -0.09 |
+| MeanIntensityEdge | +0.18 | MaxIntensity | -0.08 |
+| MADIntensity | +0.17 | | |
+| IntegratedIntensity | +0.03 | | |
+
+The low end and middle of each cell's intensity distribution rise while its
+maximum and spread fall, and the total barely moves. That reads as the CL640
+signal becoming more UNIFORM within a cell rather than accumulating or
+leaving.
+
+**But no single feature is diagnostic.** Checked well by well, the six
+pyroptosis wells and four controls overlap on all ten largest movers. The
+classifier's +0.262 comes from combining 39 features, so **there is no
+single measurement here to take to the bench.**
+
+Two further limits. The per-feature shifts are 0.2 to 0.35 SD. And these
+mean differences are NOT floor-corrected, unlike every gain figure above: a
+difference between blocked treatment groups can carry plate position, and
+nothing in this particular analysis removes it.
+
+What it does give is a direction to look: the SHAPE of the intensity
+distribution within cells, not the total. Testing that properly wants
+single-cell distributions rather than well aggregates, which module 0
+deliberately does not download.
+
 ### The general form of the comparison Comparing pyroptosis against apoptosis, where both
 conditions sit in adjacent plate blocks so the layout helps each equally,
 HCI gains +0.082 above its own grouping floor early against SYTOX's +0.028,

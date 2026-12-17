@@ -216,6 +216,18 @@ advantage is the channel, not the feature count. Pooling all four gives
 
 16 comparisons were made to reach this; Bonferroni leaves p = 0.016.
 
+## Direction, and why it is not yet a mechanism
+
+`intensity_direction.py`. In aggregate: LowerQuartileIntensity +0.27,
+MedianIntensity +0.24, MADIntensity +0.17 rise; MassDisplacement -0.16,
+StdIntensity -0.09, MaxIntensity -0.08 fall; IntegratedIntensity +0.03
+barely moves. The intensity distribution within cells flattens rather than
+the total changing.
+
+No single feature separates the 6 pyroptosis wells from the 4 controls:
+0 of the 10 largest movers do. The advantage is multivariate. These mean
+differences are also not floor-corrected, unlike the gains above.
+
 ## The caution that matters most
 
 The absolute accuracies are inflated by the plate layout, and the inflation
