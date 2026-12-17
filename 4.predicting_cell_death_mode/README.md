@@ -176,13 +176,22 @@ It is now used. Trained on the 11 train wells, scored on the 5 test wells:
 
 | Feature set | Test wells correct | Per row |
 | --- | --- | --- |
-| HCI | 5 of 5 | 0.917 |
-| HCI + SYTOX | 5 of 5 | 0.917 |
-| SYTOX | 5 of 5 | 0.847 |
-| shape | 5 of 5 | 0.764 |
+| HCI | 5 of 5 | 0.968 |
+| HCI + SYTOX | 5 of 5 | 0.958 |
+| shape | 5 of 5 | 0.880 |
+| SYTOX | 5 of 5 | 0.870 |
+
+These are read from `death_mode_results.json`, which holds them under each
+feature set's `test_wells`. Until this was stored they were printed and
+discarded, and the table above carried an earlier code state's numbers:
+0.917, 0.917, 0.847 and 0.764, with SYTOX above shape. Storing them is
+what surfaced the drift.
 
 **Every feature set gets every test well right**, so the per-well number
-cannot rank them. That is the same saturation the pooled leave-one-well-out
+cannot rank them. Note that shape now sits just above SYTOX per row. That
+is not a reversal to explain away: the per-timepoint analysis puts shape
+above SYTOX in the early window too, 0.662 against 0.517. The stale table
+was the one that disagreed with it. That is the same saturation the pooled leave-one-well-out
 metric has, for the same reason: 5 wells over 3 classes, pooled across all
 timepoints, is too easy a task. The per-row column does order the feature
 sets, and it orders them the same way the per-timepoint analysis does.

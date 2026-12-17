@@ -2678,3 +2678,62 @@ def test_every_figure_a_plot_script_saves_carries_a_stamp():
                 "smoke run, or predates its data. Pass "
                 "metadata=figure_stamp(...)"
             )
+
+
+def test_the_held_out_table_matches_the_stored_numbers():
+    """Module 4's held-out table is now backed by a file, so pin it.
+
+    Those numbers were printed and discarded until this session, and the
+    table in the README had drifted to an earlier code state's values
+    while reading as current. Storing them closed the hole; this keeps it
+    closed.
+    """
+    import re
+
+    from utils.config import repo_root
+    from utils.results import read_json_results
+
+    path = (
+        repo_root()
+        / "4.predicting_cell_death_mode"
+        / "results"
+        / "death_mode_results.json"
+    )
+    if not path.is_file():
+        pytest.skip("module 4 has not been run")
+    results = read_json_results(path)
+    if not any(body.get("test_wells") for body in results.values()):
+        pytest.skip("no held-out scores stored; re-run train_death_mode")
+
+    readme = (
+        repo_root() / "4.predicting_cell_death_mode" / "README.md"
+    ).read_text()
+    labels = {
+        "hci": "HCI",
+        "hci_and_single_marker": "HCI + SYTOX",
+        "single_marker": "SYTOX",
+        "shape": "shape",
+    }
+    for key, label in labels.items():
+        stored = results[key].get("test_wells")
+        if not stored:
+            continue
+        row = next(
+            (
+                line
+                for line in readme.splitlines()
+                if line.strip().startswith(f"| {label} |")
+                and "of 5" in line
+            ),
+            None,
+        )
+        assert row is not None, (
+            f"module 4's README has no held-out row for {label}, so its "
+            "stored per-row accuracy is quoted nowhere"
+        )
+        quoted = float(re.findall(r"([0-9.]+)\s*\|", row)[-1])
+        assert abs(quoted - stored["row_accuracy"]) < 0.002, (
+            f"module 4's README quotes {quoted} per row for {label}, but "
+            f"death_mode_results.json stores "
+            f"{stored['row_accuracy']:.3f}. The table drifted from the file"
+        )
