@@ -34,6 +34,7 @@ from sklearn.metrics import balanced_accuracy_score
 from train_death_mode import build_model
 from test_plate_position import shuffle_labels_by_block
 from utils.config import load_config, narrowed_timepoints
+from utils.results import write_results
 from utils.data_loading import (TREATMENT_COLUMNS, aggregate_fovs, drop_degenerate_features,
     feature_columns, feature_sets, list_columns, load_profiles)
 from utils.labels import add_treatment_columns
@@ -87,3 +88,19 @@ from scipy import stats
 e=d[d.t<_args.early_until].pivot_table(index="t",columns="set",values="gain")
 diff=e["hci"]-e["single_marker"]
 print(f"\nearly HCI-SYTOX gain difference: {diff.mean():+.3f}, HCI larger in {(diff>0).mean():.0%}, p={stats.wilcoxon(diff,alternative='greater').pvalue:.4f}")
+
+_out = write_results(
+    d.assign(early=d.t < _args.early_until),
+    Path(__file__).resolve().parents[1] / "results" / "two_class_death_mode.parquet",
+    config.window,
+    {
+        "max_timepoint": _args.max_timepoint,
+        "time_step": _args.time_step,
+        "early_until": _args.early_until,
+        "block_shuffles": _args.block_shuffles,
+        "n_timepoints": len(times),
+        "classes": "pyroptosis_vs_apoptosis",
+        "profile": "normalized",
+    },
+)
+print(f"\nWrote {_out.relative_to(Path.cwd())}")

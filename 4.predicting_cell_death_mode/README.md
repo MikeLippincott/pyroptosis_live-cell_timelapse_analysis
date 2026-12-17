@@ -193,15 +193,19 @@ Run `python scripts/two_class_death_mode.py`. Dropping the control class
 removes the scattered-versus-blocked asymmetry: both remaining conditions
 sit in adjacent blocks, so plate position helps each equally.
 
+> **These numbers are being regenerated.** The table below came from a run
+> at 5 block shuffles, below the threshold the audit enforces, so its
+> floors are underestimated and both gains are inflated. The script now
+> defaults to 15 and writes a stamped file. The directions are expected to
+> hold and the magnitudes are not: the same correction halved the
+> window-69 gain elsewhere in this repository.
+
 | Window | Feature set | Accuracy | Floor | Gain |
 | --- | --- | --- | --- | --- |
-| early, tp<100 | HCI | 0.910 | 0.828 | **+0.082** |
-| early, tp<100 | SYTOX | 0.795 | 0.767 | **+0.028** |
+| early, tp<100 | HCI | 0.910 | 0.828 | +0.082 |
+| early, tp<100 | SYTOX | 0.795 | 0.767 | +0.028 |
 | late, tp>=100 | HCI | 0.993 | 0.864 | +0.129 |
 | late, tp>=100 | SYTOX | 0.946 | 0.822 | +0.123 |
-
-Early, HCI gains +0.054 more than SYTOX above its own floor, ahead at 77%
-of timepoints, p = 0.013. Late, the two are level.
 
 **This corrects the three-class claim.** There SYTOX scored BELOW its own
 floor early, which read as carrying no death-mode information at all. That
