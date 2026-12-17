@@ -499,6 +499,14 @@ Beyond the audit, the test suite enforces rules the audit cannot see:
 | A script other scripts import does nothing at module level | Six scripts imported `build_model` from a script; it now lives in `utils.models` |
 | A label covering one compound is documented as such | All three did, and it was written down nowhere |
 
+A refactor is checked by re-running a script at its **published settings**,
+read from the stamp, and diffing every numeric column against the file on
+disk. Moving `build_model` into `utils` came back at 0.00e+00 across both
+scripts tried. The first attempt compared a step-8 run against a step-4
+file and reported a changed row count, which was my comparison being wrong
+rather than the code: the stamp records the settings precisely so a
+re-run can match them, and I had not read it.
+
 Each of these was written after the thing it prevents had already
 happened, which is the honest account: none was foreseen.
 
