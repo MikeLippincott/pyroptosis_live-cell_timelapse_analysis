@@ -465,12 +465,17 @@ headline balanced accuracy into its three classes. The average hides this:
 
 | Class | Mean recall to tp 40 | Wells |
 | --- | --- | --- |
-| apoptosis | 0.800 | two adjacent blocks |
-| pyroptosis | 0.767 | two adjacent blocks |
-| **control** | **0.200** | **B2, F4, M3, M4, scattered** |
+| apoptosis | 0.750 | two adjacent blocks |
+| pyroptosis | 0.717 | two adjacent blocks |
+| **control** | **0.275** | **B2, F4, M3, M4, scattered** |
 
-Sampled at a time step of 8. The gap widens at finer sampling: at a step of
-24 it reads 0.875 against 0.375, here 0.783 against 0.200.
+Sampled at a time step of 4, which is what `run_all.sh` runs and what
+`per_class_recall.parquet` records. This table previously read 0.800,
+0.767 and 0.200 from a step-8 run, and the sentence here compared those
+against a step-24 run whose numbers no file holds. The comparison is
+dropped rather than restated: the point it was making, that the two dying
+classes are recalled far better than the controls, is visible in the
+table itself at every sampling tried.
 
 At timepoint 1, before any drug could have acted, HCI already classifies the
 dying treatments at 83 to 100 percent. There is no biological signal to find

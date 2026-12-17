@@ -3190,3 +3190,167 @@ def test_the_early_late_table_matches_its_file_in_both_readmes():
             f"{null_row.group(1)} but the early-window null pooled over "
             f"the feature sets is {early_null:.4f}"
         )
+
+
+def test_the_per_class_recall_table_matches_its_file():
+    """It was stale: step-8 numbers above a step-4 file.
+
+    The table read 0.800, 0.767 and 0.200 while per_class_recall.parquet
+    gives 0.750, 0.717 and 0.275, and the prose said "a time step of 8"
+    where the file's settings say 4. Both the numbers and the sampling
+    they were taken at had moved.
+
+    The mean is computed the way the script computes it, timepoints up to
+    early_until as recorded in the file's own settings rather than a 40
+    written in here, so a changed window cannot leave the test comparing
+    against the wrong span.
+    """
+    import json
+    import re
+
+    import pandas as pd
+
+    from utils.config import repo_root
+
+    path = (
+        repo_root()
+        / "4.predicting_cell_death_mode"
+        / "results"
+        / "per_class_recall.parquet"
+    )
+    if not path.is_file():
+        pytest.skip("per-class recall has not been run")
+    frame = pd.read_parquet(path)
+    settings = json.loads(frame["Meta_settings"].iloc[0])
+    cutoff = settings["early_until"]
+    means = (
+        frame[frame["Metadata_Time"] <= cutoff].groupby("label")["recall"].mean()
+    )
+    readme = (repo_root() / "README.md").read_text()
+
+    for label in ("apoptosis", "pyroptosis", "control"):
+        assert label in means.index, (
+            f"per_class_recall.parquet has no {label} rows"
+        )
+        row = re.search(
+            rf"^\| \*{{0,2}}{label}\*{{0,2}} \| \*{{0,2}}([\d.]+)\*{{0,2}} \|",
+            readme,
+            re.MULTILINE,
+        )
+        assert row, f"the main README has no recall row for {label}"
+        stated = float(row.group(1))
+        assert abs(stated - means[label]) < 0.002, (
+            f"the main README states a mean recall of {stated} for "
+            f"{label}, but per_class_recall.parquet gives "
+            f"{means[label]:.3f}"
+        )
+
+    # Read the step out of this table's own sentence. Asking whether
+    # "time step of 4" appears anywhere in the README passes on two other
+    # sentences that happen to say it, which is the third time in this
+    # session that a substring-anywhere assertion has guarded nothing.
+    step = settings["time_step"]
+    sentence = re.search(r"Sampled at a time step of (\d+)", readme)
+    assert sentence, (
+        "the main README no longer says what sampling the per-class recall "
+        "table was taken at"
+    )
+    assert int(sentence.group(1)) == step, (
+        f"per_class_recall.parquet was produced at a time step of {step}, "
+        f"but the recall table says {sentence.group(1)}"
+    )
+
+
+def test_the_channel_contribution_table_matches_its_file():
+    """Its p-value column was uncovered, as every p column has been."""
+    import re
+
+    from utils.config import repo_root
+    from utils.results import read_results
+
+    path = (
+        repo_root()
+        / "4.predicting_cell_death_mode"
+        / "results"
+        / "channel_contribution.parquet"
+    )
+    if not path.is_file():
+        pytest.skip("channel contribution has not been run")
+    frame = read_results(path).set_index("channel")
+    readme = (repo_root() / "README.md").read_text()
+
+    labels = {
+        "CL488": "CL488",
+        "CL640": "CL640",
+        "NucleoLive": "NucleoLive",
+        "SYTOX": "SYTOX",
+        "shape": "shape",
+        "HCI (all three)": "HCI, all three",
+    }
+    for key, label in labels.items():
+        assert key in frame.index, (
+            f"channel_contribution.parquet has no {key} row"
+        )
+        row = re.search(
+            rf"^\| \*{{0,2}}{re.escape(label)}\*{{0,2}} \| (\d+) \| "
+            rf"\*{{0,2}}([+-][\d.]+)\*{{0,2}} \| \*{{0,2}}([\d.]+)\*{{0,2}} \|",
+            readme,
+            re.MULTILINE,
+        )
+        assert row, f"the main README has no channel row for '{label}'"
+        for name, stated, actual in (
+            ("feature count", int(row.group(1)), frame.loc[key, "n_features"]),
+            ("gain", float(row.group(2)), frame.loc[key, "gain_above_floor"]),
+            ("p", float(row.group(3)), frame.loc[key, "p_value"]),
+        ):
+            assert abs(stated - actual) < 0.002, (
+                f"the channel table states a {name} of {stated} for "
+                f"'{label}' but the file gives {actual}"
+            )
+
+
+def test_the_two_class_table_matches_its_file():
+    """Twelve values, none of them checked until now."""
+    import re
+
+    from utils.config import repo_root
+    from utils.results import read_results
+
+    path = (
+        repo_root()
+        / "4.predicting_cell_death_mode"
+        / "results"
+        / "two_class_death_mode.parquet"
+    )
+    if not path.is_file():
+        pytest.skip("the two-class run has not been done")
+    frame = read_results(path)
+    readme = (
+        repo_root() / "4.predicting_cell_death_mode" / "README.md"
+    ).read_text()
+
+    for is_early, window in ((True, "early, tp<100"), (False, "late, tp>=100")):
+        for key, label in (("hci", "HCI"), ("single_marker", "SYTOX")):
+            subset = frame[(frame["early"] == is_early) & (frame["set"] == key)]
+            assert not subset.empty, (
+                f"two_class_death_mode.parquet has no {window} rows for {key}"
+            )
+            row = re.search(
+                rf"^\| {re.escape(window)} \| {label} \| ([\d.]+) \| "
+                rf"([\d.]+) \| \*{{0,2}}([+-][\d.]+)\*{{0,2}} \|",
+                readme,
+                re.MULTILINE,
+            )
+            assert row, (
+                f"module 4's README has no two-class row for {window} "
+                f"{label}"
+            )
+            for name, stated, actual in (
+                ("accuracy", float(row.group(1)), subset["acc"].mean()),
+                ("floor", float(row.group(2)), subset["floor"].mean()),
+                ("gain", float(row.group(3)), subset["gain"].mean()),
+            ):
+                assert abs(stated - actual) < 0.002, (
+                    f"the two-class table states a {name} of {stated:.3f} "
+                    f"for {window} {label} but the file gives {actual:.3f}"
+                )
