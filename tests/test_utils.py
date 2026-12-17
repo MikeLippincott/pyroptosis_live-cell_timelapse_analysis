@@ -4034,3 +4034,67 @@ def test_the_reachable_p_table_matches_the_scripts():
         f"{wilcoxon.group(2)}, but with {pairs} pairs 1/2**{pairs} is "
         f"{floor:.6f}"
     )
+
+
+def test_the_feature_direction_table_matches_its_file():
+    """Eight measures split across a rises column and a falls column.
+
+    The values were uncovered, but the column a measure sits in is the
+    part worth constraining: the table's whole claim is that the low end
+    and middle of each cell's intensity distribution rise while its spread
+    and peak fall. Put MassDisplacement under 'Rises' and the prose stops
+    following from the table, which no value check would notice.
+    """
+    import re
+
+    from utils.config import repo_root
+    from utils.results import read_results
+
+    path = (
+        repo_root()
+        / "4.predicting_cell_death_mode"
+        / "results"
+        / "intensity_direction.parquet"
+    )
+    if not path.is_file():
+        pytest.skip("the direction measurement has not been run")
+    frame = read_results(path).set_index("measure")
+    readme = (repo_root() / "README.md").read_text()
+
+    start = readme.find("| Rises | | Falls | |")
+    assert start != -1, (
+        "the main README no longer carries the feature direction table"
+    )
+    section = readme[start : start + 500]
+
+    rows = re.findall(
+        r"^\| (\w*)\s*\| *([+-][\d.]+)? *\| (\w*)\s*\| *([+-][\d.]+)? *\|",
+        section,
+        re.MULTILINE,
+    )
+    checked = 0
+    for rising, rising_value, falling, falling_value in rows:
+        for measure, value, expected_sign, column in (
+            (rising, rising_value, 1, "Rises"),
+            (falling, falling_value, -1, "Falls"),
+        ):
+            if not measure or not value:
+                continue
+            assert measure in frame.index, (
+                f"the direction table names '{measure}', which is not a "
+                "measure in intensity_direction.parquet"
+            )
+            actual = float(frame.loc[measure, "mean_difference_sd"])
+            assert actual * expected_sign > 0, (
+                f"'{measure}' is listed under {column} but its mean "
+                f"difference is {actual:+.3f}"
+            )
+            assert abs(float(value) - actual) < 0.006, (
+                f"the direction table gives '{measure}' a difference of "
+                f"{value} but the file gives {actual:+.4f}"
+            )
+            checked += 1
+    assert checked >= 8, (
+        f"only {checked} of the direction table's measures were read; "
+        "the row format may have changed"
+    )
