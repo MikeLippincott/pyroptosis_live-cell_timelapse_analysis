@@ -223,6 +223,7 @@ def onsets_for_feature_set(
     n_sd: float,
     consecutive: int,
     metric: str = "euclidean",
+    leave_one_out: bool = False,
 ) -> pd.DataFrame:
     """Compute every well's onset in one feature set's space.
 
@@ -251,14 +252,27 @@ def onsets_for_feature_set(
     # Envelope per timepoint: the control wells' own mean distance plus a
     # margin set by how much they vary among themselves right then.
     controls = traces.loc[traces["is_control"]]
-    envelope = controls.groupby("Metadata_Time")["distance"].agg(["mean", "std"])
-    envelope["envelope"] = envelope["mean"] + n_sd * envelope["std"].fillna(0.0)
-    traces = traces.merge(
-        envelope[["envelope"]], left_on="Metadata_Time", right_index=True
-    )
+    control_wells = set(controls["Metadata_Well"].unique())
+
+    def envelope_from(pool: pd.DataFrame) -> pd.DataFrame:
+        stats = pool.groupby("Metadata_Time")["distance"].agg(["mean", "std"])
+        stats["envelope"] = stats["mean"] + n_sd * stats["std"].fillna(0.0)
+        return stats[["envelope"]]
+
+    shared = envelope_from(controls)
 
     records = []
     for well, trace in traces.groupby("Metadata_Well"):
+        # A control well judged against an envelope it helps define is
+        # partly hiding itself: with four controls it supplies a quarter of
+        # the mean, so drifting raises its own threshold. Leaving it out
+        # makes the control false-positive count honest. Treated wells are
+        # never in the envelope, so this changes nothing for them.
+        if leave_one_out and well in control_wells:
+            bound = envelope_from(controls[controls["Metadata_Well"] != well])
+        else:
+            bound = shared
+        trace = trace.merge(bound, left_on="Metadata_Time", right_index=True)
         trace = trace.sort_values("Metadata_Time")
         records.append(
             {
@@ -268,13 +282,27 @@ def onsets_for_feature_set(
             }
         )
     out = pd.DataFrame(records)
-    out.attrs["median_envelope"] = float(envelope["envelope"].median())
+    # The shared envelope, reported for context. Under leave-one-out each
+    # control is judged against a slightly different bound, so this is the
+    # envelope the treated wells saw, which is all of them.
+    out.attrs["median_envelope"] = float(shared["envelope"].median())
     return out
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse the command line arguments."""
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--leave-one-out-envelope",
+        action="store_true",
+        help=(
+            "Exclude each control well from the envelope it is judged "
+            "against. A control that drifts otherwise raises its own "
+            "threshold and partly hides itself, so the control "
+            "false-positive count comes out optimistic. Treated wells are "
+            "never in the envelope, so this changes nothing for them."
+        ),
+    )
     parser.add_argument(
         "--output",
         default=None,
@@ -370,6 +398,7 @@ def main(argv: list[str] | None = None) -> int:
             args.n_sd,
             args.consecutive,
             args.metric,
+            leave_one_out=args.leave_one_out_envelope,
         )
         print(f"  median envelope: {result.attrs['median_envelope']:.3f}")
         n_departed = result["onset"].notna().sum()
@@ -378,7 +407,7 @@ def main(argv: list[str] | None = None) -> int:
         print(
             f"  control wells that departed: "
             f"{controls['onset'].notna().sum()} of {len(controls)} "
-            "(should be few; they define the threshold)"
+            "(should be few)"
         )
         onsets[name] = result
 
@@ -437,6 +466,7 @@ def main(argv: list[str] | None = None) -> int:
         out_path,
         config.window,
         settings={
+            "leave_one_out_envelope": args.leave_one_out_envelope,
             "metric": args.metric,
             "n_sd": args.n_sd,
             "consecutive": args.consecutive,

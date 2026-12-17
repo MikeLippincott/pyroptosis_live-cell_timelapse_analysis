@@ -107,10 +107,20 @@ echo
 echo "=============================================="
 echo " 3. Onset timing: SYTOX vs HCI"
 echo "=============================================="
-"$PYTHON" -W ignore 3.compare_sytox_to_CL/scripts/onset_timing.py
+# Both metrics are run, and each keeps its own file. Before --output
+# existed the second run overwrote the first, so the euclidean result was
+# computed and then discarded, and only cosine was ever on disk.
+"$PYTHON" -W ignore 3.compare_sytox_to_CL/scripts/onset_timing.py \
+    --output 3.compare_sytox_to_CL/results/onset_timing_euclidean.parquet
 echo
 echo "--- the same comparison with cosine distance ---"
+# Cosine keeps the canonical filename: it is what the READMEs quote.
 "$PYTHON" -W ignore 3.compare_sytox_to_CL/scripts/onset_timing.py --metric cosine
+echo
+echo "--- cosine again, with each control left out of its own envelope ---"
+"$PYTHON" -W ignore 3.compare_sytox_to_CL/scripts/onset_timing.py --metric cosine \
+    --leave-one-out-envelope \
+    --output 3.compare_sytox_to_CL/results/onset_timing_leave_one_out.parquet
 
 echo
 echo "=============================================="
