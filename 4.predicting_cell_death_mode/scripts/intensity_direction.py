@@ -61,7 +61,7 @@ from utils.data_loading import (  # noqa: E402
     load_profiles,
 )
 from utils.labels import add_treatment_columns  # noqa: E402
-from utils.results import write_results  # noqa: E402
+from utils.results import describe_path, resolve_output, write_results  # noqa: E402
 
 CHANNEL = "CL640"
 FAMILY = "Intensity"
@@ -75,6 +75,15 @@ def measure_of(column: str) -> str:
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse the command line arguments."""
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--output",
+        default=None,
+        help=(
+            "Where to write the results. Use it to keep an exploratory "
+            "run from overwriting the published file. Default is the "
+            "canonical path."
+        ),
+    )
     parser.add_argument("--max-timepoint", type=int, default=69)
     parser.add_argument("--top", type=int, default=5)
     parser.add_argument(
@@ -183,7 +192,7 @@ def main(argv: list[str] | None = None) -> int:
         row["n_separating_wells_completely"] = len(separating)
     out = write_results(
         pd.DataFrame(rows),
-        Path(__file__).resolve().parents[1] / "results" / "intensity_direction.parquet",
+        resolve_output(args.output, Path(__file__).resolve().parents[1] / "results" / "intensity_direction.parquet"),
         config.window,
         {
             "max_timepoint": args.max_timepoint,
@@ -194,7 +203,7 @@ def main(argv: list[str] | None = None) -> int:
             "floor_corrected": False,
         },
     )
-    print(f"\n  Wrote {out.relative_to(Path.cwd())}")
+    print(f"\n  Wrote {describe_path(out)}")
 
     print(
         "\n  These mean differences are NOT floor-corrected, unlike the gain "

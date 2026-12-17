@@ -634,12 +634,18 @@ them**, which matters more than the duplication: two scripts reporting the
 same quantity have to compute it the same way. `two_class_death_mode.py`
 still carries its own copy, which is the next thing to remove.
 
-A related hazard has no guard yet and is worth knowing about. These
-scripts always write to the same path, so an exploratory run at smoke
-settings destroys the published result. That happened twice today, in both
-cases while verifying something else, and in both cases the audit reported
-it on the next check. `death_mode_over_time.py` takes `--output` for
-exactly this reason; the others do not yet.
+**That hazard is now closed.** Every script writing stamped results takes
+`--output`, twelve of them, and a test asserts both that the flag exists
+and that it is **wired**: a first attempt added the argument to six
+parsers without connecting it to the write, which promises a protection
+that is not there and is worse than no flag.
+
+Wiring it exposed one more thing. Several scripts printed the file they
+had written with `relative_to(Path.cwd())`, which raises when the path is
+outside the repository, exactly where `--output` sends it. The run crashed
+*after* the write succeeded. `utils.describe_path` falls back to the full
+path, and the flag was verified by running three scripts with it and
+confirming the published files were untouched.
 
 ### Where the drift was, and why
 

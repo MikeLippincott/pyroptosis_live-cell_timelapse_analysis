@@ -24,7 +24,7 @@ from typing import Any
 
 import pandas as pd
 
-from .config import AnalysisWindow
+from .config import AnalysisWindow, repo_root
 
 WINDOW_COLUMNS = (
     "Meta_window_start",
@@ -234,3 +234,38 @@ def read_results(
         shown = ", ".join(f"{k}={v}" for k, v in sorted(settings.items()))
         print(f"  {result_path.name} was written with {shown}")
     return frame
+
+
+def resolve_output(override: str | None, default_path: Path) -> Path:
+    """Return --output when given, else the canonical path.
+
+    Args:
+        override: The --output value, or None.
+        default_path: Where the script normally writes.
+
+    Returns:
+        The path to write.
+
+    Scripts here always wrote one fixed path, so an exploratory run at
+    smoke settings destroyed the published result. That happened twice in
+    one session, both times while verifying something unrelated, and both
+    times the audit reported it only afterwards.
+    """
+    return Path(override) if override else Path(default_path)
+
+def describe_path(path) -> str:
+    """A repo-relative path when possible, the full path otherwise.
+
+    relative_to raises when the path is outside the repository, which is
+    exactly where --output sends it, so printing a written file used to
+    crash the run AFTER the write had succeeded.
+    """
+    from pathlib import Path as _Path
+
+    path = _Path(path)
+    for base in (_Path.cwd(), repo_root()):
+        try:
+            return str(path.relative_to(base))
+        except ValueError:
+            continue
+    return str(path)

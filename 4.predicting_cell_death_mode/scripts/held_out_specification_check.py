@@ -46,7 +46,7 @@ from utils.config import load_config, narrowed_timepoints
 from utils.data_loading import (TREATMENT_COLUMNS, aggregate_fovs, drop_degenerate_features,
     feature_columns, feature_sets, list_columns, load_profiles)
 from utils.labels import add_treatment_columns
-from utils.results import write_results
+from utils.results import describe_path, resolve_output, write_results
 
 config = load_config()
 cols = list_columns(config, "normalized"); feats = feature_columns(cols)
@@ -59,6 +59,15 @@ _ap = argparse.ArgumentParser(description=__doc__)
 _ap.add_argument("--max-timepoint", type=int, default=None,
                  help="Narrow to this timepoint; the configured window still "
                       "applies and bounds it. Default is the window.")
+_ap.add_argument(
+    "--output",
+    default=None,
+    help=(
+        "Where to write the results. Use it to keep an "
+        "exploratory run from overwriting the published file, "
+        "which has happened twice. Default is the canonical path."
+    ),
+)
 _ap.add_argument("--time-step", type=int, default=8,
                  help="Every Nth timepoint. This was a hardcoded 24, which is "
                       "above the audit's smoke threshold, so the script's own "
@@ -90,10 +99,10 @@ for name in ["hci","single_marker"]:
 
 _out = write_results(
     pd.DataFrame(_rows),
-    ROOT / "4.predicting_cell_death_mode" / "results" / "held_out_specification.parquet",
+    resolve_output(_args.output, ROOT / "4.predicting_cell_death_mode" / "results" / "held_out_specification.parquet"),
     config.window,
     {"max_timepoint": _args.max_timepoint, "time_step": _args.time_step,
      "n_timepoints": len(times), "classes": "pyroptosis_vs_apoptosis",
      "profile": "normalized"},
 )
-print(f"Wrote {_out.relative_to(ROOT)}")
+print(f"Wrote {describe_path(_out)}")

@@ -28,7 +28,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from utils.config import load_config, repo_root  # noqa: E402
-from utils.results import write_results  # noqa: E402
+from utils.results import resolve_output, write_results  # noqa: E402
 from utils.data_loading import (  # noqa: E402
     TREATMENT_COLUMNS,
     aggregate_fovs,
@@ -47,6 +47,15 @@ FEATURE_SETS = ("hci", "single_marker", "shape", "all")
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse the command line arguments."""
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--output",
+        default=None,
+        help=(
+            "Where to write the results. Use it to keep an exploratory "
+            "run from overwriting the published file. Default is the "
+            "canonical path."
+        ),
+    )
     parser.add_argument(
         "--profile",
         default="normalized",
@@ -146,7 +155,7 @@ def main(argv: list[str] | None = None) -> int:
     results = pd.concat(curves, ignore_index=True)
     results_dir = repo_root() / "2.EDA" / "results"
     results_dir.mkdir(parents=True, exist_ok=True)
-    out_path = results_dir / "map_over_time.parquet"
+    out_path = resolve_output(args.output, results_dir / "map_over_time.parquet")
     write_results(
         results,
         out_path,

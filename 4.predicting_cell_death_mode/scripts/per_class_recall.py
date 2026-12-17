@@ -52,7 +52,7 @@ from utils.data_loading import (  # noqa: E402
     load_profiles,
 )
 from utils.labels import add_treatment_columns  # noqa: E402
-from utils.results import write_results  # noqa: E402
+from utils.results import resolve_output, write_results  # noqa: E402
 
 # The control wells are scattered; every other condition is blocked.
 SCATTERED_LABEL = "control"
@@ -90,6 +90,15 @@ def recall_per_class(
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse the command line arguments."""
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--output",
+        default=None,
+        help=(
+            "Where to write the results. Use it to keep an exploratory "
+            "run from overwriting the published file. Default is the "
+            "canonical path."
+        ),
+    )
     parser.add_argument(
         "--profile", default="normalized", choices=["normalized", "feature_selected"]
     )
@@ -144,7 +153,7 @@ def main(argv: list[str] | None = None) -> int:
     results = pd.DataFrame(records)
     write_results(
         results,
-        Path(__file__).resolve().parents[1] / "results" / "per_class_recall.parquet",
+        resolve_output(args.output, Path(__file__).resolve().parents[1] / "results" / "per_class_recall.parquet"),
         config.window,
         settings={
             "time_step": args.time_step,

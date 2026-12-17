@@ -66,7 +66,7 @@ from utils.config import load_config, narrowed_timepoints
 from utils.data_loading import (TREATMENT_COLUMNS, aggregate_fovs, drop_degenerate_features,
     feature_columns, feature_sets, list_columns, load_profiles)
 from utils.labels import add_treatment_columns
-from utils.results import write_results
+from utils.results import resolve_output, write_results
 
 config = load_config()
 cols = list_columns(config, "normalized"); feats = feature_columns(cols)
@@ -81,6 +81,15 @@ _ap = argparse.ArgumentParser(description=__doc__)
 _ap.add_argument("--max-timepoint", type=int, default=99,
                  help="Narrow to this timepoint; the configured window "
                       "still applies and bounds it.")
+_ap.add_argument(
+    "--output",
+    default=None,
+    help=(
+        "Where to write the results. Use it to keep an "
+        "exploratory run from overwriting the published file, "
+        "which has happened twice. Default is the canonical path."
+    ),
+)
 _ap.add_argument("--time-step", type=int, default=8)
 _ap.add_argument("--block-shuffles", type=int, default=15,
                  help="Block shuffles averaged for the grouping "
@@ -134,7 +143,7 @@ for name, classes in CLASS_SETS.items():
         else: print()
 
 # Stamped so check_results.py can audit these numbers against the window.
-_out = Path(__file__).resolve().parents[1] / "results" / "specification_sweep.parquet"
+_out = resolve_output(_args.output, Path(__file__).resolve().parents[1] / "results" / "specification_sweep.parquet")
 _out.parent.mkdir(parents=True, exist_ok=True)
 write_results(
     pd.DataFrame(rows),

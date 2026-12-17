@@ -47,7 +47,7 @@ from sklearn.metrics import balanced_accuracy_score
 from train_death_mode import build_model
 from test_plate_position import shuffle_labels_by_block
 from utils.config import load_config, narrowed_timepoints
-from utils.results import write_results
+from utils.results import describe_path, resolve_output, write_results
 from utils.data_loading import (TREATMENT_COLUMNS, aggregate_fovs, drop_degenerate_features,
     feature_columns, feature_sets, list_columns, load_profiles)
 from utils.labels import add_treatment_columns
@@ -74,6 +74,15 @@ _ap = argparse.ArgumentParser(description=__doc__)
 _ap.add_argument("--max-timepoint", type=int, default=None,
                  help="Narrow to this timepoint; the configured window "
                       "still applies and bounds it. Default is the window.")
+_ap.add_argument(
+    "--output",
+    default=None,
+    help=(
+        "Where to write the results. Use it to keep an "
+        "exploratory run from overwriting the published file, "
+        "which has happened twice. Default is the canonical path."
+    ),
+)
 _ap.add_argument("--time-step", type=int, default=8)
 _ap.add_argument("--early-until", type=int, default=100,
                  help="Timepoints below this count as the early window. "
@@ -107,7 +116,7 @@ print(f"\nearly HCI-SYTOX gain difference: {diff.mean():+.3f}, HCI larger in {(d
 
 _out = write_results(
     d.assign(early=d.t < _args.early_until),
-    Path(__file__).resolve().parents[1] / "results" / "two_class_death_mode.parquet",
+    resolve_output(_args.output, Path(__file__).resolve().parents[1] / "results" / "two_class_death_mode.parquet"),
     config.window,
     {
         "max_timepoint": _args.max_timepoint,
@@ -119,4 +128,4 @@ _out = write_results(
         "profile": "normalized",
     },
 )
-print(f"\nWrote {_out.relative_to(Path.cwd())}")
+print(f"\nWrote {describe_path(_out)}")

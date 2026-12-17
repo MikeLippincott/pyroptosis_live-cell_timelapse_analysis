@@ -2043,3 +2043,40 @@ def test_the_shared_scorer_matches_the_one_module_4_uses():
     assert seen and set(seen) == {7}, (
         f"the seed must be passed to the model factory, saw {set(seen)}"
     )
+
+
+def test_every_stamped_script_can_redirect_its_output():
+    """A smoke run must be able to avoid the published file.
+
+    These scripts wrote one fixed path, so an exploratory run at coarse
+    settings destroyed the published result. That happened twice in one
+    session, both times while verifying something unrelated, and the audit
+    reported it only on the next check.
+
+    Every script that writes stamped results now takes --output. The flag
+    must also be WIRED: an earlier version of this change added the
+    argument to six parsers without connecting it to the write, which
+    promises a protection that is not there.
+    """
+    from utils.config import repo_root
+
+    missing_flag, unwired = [], []
+    for script in sorted(repo_root().glob("*/scripts/*.py")):
+        source = script.read_text()
+        if "write_results(" not in source:
+            continue
+        name = f"{script.parent.parent.name}/{script.name}"
+        if '"--output"' not in source:
+            missing_flag.append(name)
+        elif "resolve_output(" not in source and ".output" not in source:
+            unwired.append(name)
+
+    assert not missing_flag, (
+        "these scripts write stamped results with no way to redirect "
+        "them, so a smoke run overwrites the published file:\n  "
+        + "\n  ".join(missing_flag)
+    )
+    assert not unwired, (
+        "these scripts take --output but never use it, which promises a "
+        "protection that is not there:\n  " + "\n  ".join(unwired)
+    )

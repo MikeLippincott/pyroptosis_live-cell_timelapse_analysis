@@ -34,7 +34,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from utils.config import load_config, repo_root  # noqa: E402
-from utils.results import read_results, write_results  # noqa: E402
+from utils.results import describe_path, read_results, resolve_output, write_results  # noqa: E402
 
 # The conditions module 4 calls control: DMSO, both flagellin doses, and
 # both MCC950 rescue arms. Module 4 reaches these independently, by
@@ -56,6 +56,15 @@ EARLY_TIMEPOINT = 10
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse the command line arguments."""
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--output",
+        default=None,
+        help=(
+            "Where to write the results. Use it to keep an exploratory "
+            "run from overwriting the published file. Default is the "
+            "canonical path."
+        ),
+    )
     parser.add_argument(
         "--onsets",
         default="3.compare_sytox_to_CL/results/onset_timing.parquet",
@@ -174,11 +183,11 @@ def main(argv: list[str] | None = None) -> int:
         report_map_agreement(map_path, config)
     out = write_results(
         pd.DataFrame(summary),
-        Path(__file__).resolve().parents[1] / "results" / "reconciliation.parquet",
+        resolve_output(args.output, Path(__file__).resolve().parents[1] / "results" / "reconciliation.parquet"),
         config.window,
         {"quiet_conditions": len(QUIET_CONDITIONS), "profile": "normalized"},
     )
-    print(f"\n  Wrote {out.relative_to(Path.cwd())}")
+    print(f"\n  Wrote {describe_path(out)}")
     return 0
 
 
