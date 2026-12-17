@@ -62,6 +62,35 @@ same compound apoptotic.
 Flagellin reads as control at both doses, so it appears not to have killed
 these cells.
 
+## The train/test split, and what it can and cannot show
+
+`config/well_split.json` holds back 5 wells that no model above ever
+trains on. Until now both scripts loaded it, added a Metadata_split
+column, and then never read that column: every number was leave-one-well-out
+over all 16 labelled wells, where a well held out in one fold is training
+data in the next. The split was dead code implying a guarantee it did not
+provide.
+
+It is now used. Trained on the 11 train wells, scored on the 5 test wells:
+
+| Feature set | Test wells correct | Per row |
+| --- | --- | --- |
+| HCI | 5 of 5 | 0.917 |
+| HCI + SYTOX | 5 of 5 | 0.917 |
+| SYTOX | 5 of 5 | 0.847 |
+| shape | 5 of 5 | 0.764 |
+
+**Every feature set gets every test well right**, so the per-well number
+cannot rank them. That is the same saturation the pooled leave-one-well-out
+metric has, for the same reason: 5 wells over 3 classes, pooled across all
+timepoints, is too easy a task. The per-row column does order the feature
+sets, and it orders them the same way the per-timepoint analysis does.
+
+Read this as a sanity check that nothing is catastrophically broken, not as
+evidence for the hypothesis. The per-timepoint early-window result is the
+measure that discriminates. When the split is revised, the fix is more test
+wells, or scoring the test wells per timepoint rather than pooled.
+
 ## The caution that matters most
 
 The absolute accuracies are inflated by the plate layout, and the inflation

@@ -171,6 +171,67 @@ def cross_validate_by_well(
     }
 
 
+def evaluate_on_test_wells(
+    labelled: pd.DataFrame, features: list[str], seed: int
+) -> dict | None:
+    """Train on the split's train wells and score its test wells.
+
+    Every other measure in this module is leave-one-well-out over all 16
+    labelled wells, which uses the data efficiently but leaves nothing
+    untouched: a well that is held out in one fold is training data in the
+    next. This is the one measure that never sees its test wells.
+
+    It is noisy by construction, because the split holds back 5 wells over
+    3 classes. Read it as a sanity check against leave-one-well-out, not as
+    the headline number.
+
+    Args:
+        labelled: Labelled rows carrying Metadata_split.
+        features: The feature columns.
+        seed: Random seed.
+
+    Returns:
+        The test-well scores, or None when either side is empty.
+    """
+    train = labelled.loc[labelled["Metadata_split"] == "train"]
+    test = labelled.loc[labelled["Metadata_split"] == "test"]
+    if train.empty or test.empty:
+        return None
+
+    model = build_model(seed)
+    model.fit(train[features].to_numpy(dtype=float), train["Metadata_death_mode"])
+    predicted = model.predict(test[features].to_numpy(dtype=float))
+    truth = test["Metadata_death_mode"].to_numpy()
+
+    # Per well, take the majority vote across that well's timepoints.
+    votes = (
+        pd.DataFrame(
+            {
+                "well": test["Metadata_Well"].to_numpy(),
+                "truth": truth,
+                "predicted": predicted,
+            }
+        )
+        .groupby("well")
+        .agg(
+            truth=("truth", "first"),
+            predicted=("predicted", lambda v: v.value_counts().index[0]),
+        )
+    )
+    return {
+        "train_wells": int(train["Metadata_Well"].nunique()),
+        "test_wells": int(test["Metadata_Well"].nunique()),
+        "row_accuracy": float(balanced_accuracy_score(truth, predicted)),
+        "well_accuracy": float(
+            balanced_accuracy_score(votes["truth"], votes["predicted"])
+        ),
+        "per_well": {
+            well: {"truth": row["truth"], "predicted": row["predicted"]}
+            for well, row in votes.iterrows()
+        },
+    }
+
+
 def predict_held_out(
     train_frame: pd.DataFrame,
     held_out_frame: pd.DataFrame,
@@ -335,6 +396,29 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  chance is {chance:.3f} with {len(scored['classes'])} classes")
         print("Confusion matrix, rows (rows true, columns predicted):")
         print(scored["confusion_matrix"].to_string())
+
+        # The split's own test wells, which no fold above kept untouched.
+        test_scored = evaluate_on_test_wells(labelled, feature_list, args.seed)
+        if test_scored is None:
+            print(
+                "  Held-out test wells: none in the split, so nothing was "
+                "kept untouched."
+            )
+        else:
+            print(
+                f"  Held-out test wells "
+                f"({test_scored['test_wells']} wells, trained on "
+                f"{test_scored['train_wells']}): "
+                f"{test_scored['well_accuracy']:.3f} per well, "
+                f"{test_scored['row_accuracy']:.3f} per row"
+            )
+            for well, call in sorted(test_scored["per_well"].items()):
+                mark = "ok " if call["truth"] == call["predicted"] else "MISS"
+                print(
+                    f"    {mark} {well}: {call['truth']} "
+                    f"-> {call['predicted']}"
+                )
+            scored["held_out_test"] = test_scored
 
         # Shuffled-label null: the same pipeline on labels that carry no
         # information. Without it, an accuracy has nothing to be compared to.
