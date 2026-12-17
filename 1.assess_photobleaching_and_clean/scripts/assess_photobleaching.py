@@ -19,6 +19,27 @@ Run:
 
 from __future__ import annotations
 
+# Notebooks have no __file__, scripts do, and both need the repo root on
+# sys.path before anything in utils can be imported. Walking up to the
+# directory that holds utils/config.py answers for both, and does not care
+# where Jupyter was started from.
+import sys
+from pathlib import Path
+
+
+def _repo_root() -> Path:
+    start = Path(globals().get("__file__", "notebook")).resolve()
+    for candidate in (start, *start.parents, *Path.cwd().resolve().parents):
+        if (candidate / "utils" / "config.py").is_file():
+            return candidate
+    raise RuntimeError(
+        "could not find the repository root: no parent of "
+        f"{start} or {Path.cwd()} holds utils/config.py"
+    )
+
+
+sys.path.insert(0, str(_repo_root()))
+
 import argparse
 import sys
 from dataclasses import dataclass, asdict
@@ -28,7 +49,6 @@ import numpy as np
 import pandas as pd
 
 # Make the repository root importable when run as a script.
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from utils.results import describe_path, resolve_output, write_json_results  # noqa: E402
 from utils.config import load_config, repo_root, write_analysis_window  # noqa: E402
@@ -82,7 +102,6 @@ class ChannelDecay:
     r_squared: float
     drift_onset_timepoint: int | None = None
 
-
 def intensity_features_for_channel(features: list[str], channel: str) -> list[str]:
     """Return the intensity features measured in one channel.
 
@@ -98,7 +117,6 @@ def intensity_features_for_channel(features: list[str], channel: str) -> list[st
         for f in features
         if channel in f and any(family in f for family in INTENSITY_FAMILIES)
     ]
-
 
 def fit_linear_trend(
     timepoints: np.ndarray, values: np.ndarray
@@ -131,7 +149,6 @@ def fit_linear_trend(
     total_ss = float(np.sum((y - y.mean()) ** 2))
     r_squared = 1.0 - residual_ss / total_ss if total_ss > 0 else float("nan")
     return float(slope), r_squared
-
 
 def find_drift_onset(
     timepoints: np.ndarray,
@@ -178,7 +195,6 @@ def find_drift_onset(
         if run >= consecutive:
             return int(timepoints[index - consecutive + 1])
     return None
-
 
 def summarize_channel_decay(
     control: pd.DataFrame,
@@ -234,7 +250,6 @@ def summarize_channel_decay(
         drift_onset_timepoint=drift_onset,
     )
 
-
 def summarize_phototoxicity(control: pd.DataFrame) -> dict[str, dict[str, float]]:
     """Summarize phototoxicity readouts in the control wells.
 
@@ -268,7 +283,6 @@ def summarize_phototoxicity(control: pd.DataFrame) -> dict[str, dict[str, float]
             ),
         }
     return out
-
 
 def recommend_window(
     n_timepoints: int,
@@ -357,7 +371,6 @@ def recommend_window(
         "(see ANALYSIS_PLAN.md, Q1.3 and Q1.5)."
     )
 
-
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse the command line arguments."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -405,7 +418,6 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         ),
     )
     return parser.parse_args(argv)
-
 
 def main(argv: list[str] | None = None) -> int:
     """Run the assessment and optionally write the analysis window."""
@@ -553,6 +565,15 @@ def main(argv: list[str] | None = None) -> int:
 
     return 0
 
+# run_step reads the real command line as a script and takes the
+# defaults in a notebook, and raises only when the step fails.
+#
+# The guard still matters in a notebook, where __name__ is
+# __main__ and the cell runs. Without it, importing the
+# converted script runs the whole analysis: pytest collects the
+# steps named test_*.py, so an unguarded call made them execute
+# at collection and parse pytest's own argv.
+from utils.notebooks import run_step  # noqa: E402
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    run_step(main)

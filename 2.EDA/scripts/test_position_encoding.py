@@ -26,6 +26,27 @@ Run:
 
 from __future__ import annotations
 
+# Notebooks have no __file__, scripts do, and both need the repo root on
+# sys.path before anything in utils can be imported. Walking up to the
+# directory that holds utils/config.py answers for both, and does not care
+# where Jupyter was started from.
+import sys
+from pathlib import Path
+
+
+def _repo_root() -> Path:
+    start = Path(globals().get("__file__", "notebook")).resolve()
+    for candidate in (start, *start.parents, *Path.cwd().resolve().parents):
+        if (candidate / "utils" / "config.py").is_file():
+            return candidate
+    raise RuntimeError(
+        "could not find the repository root: no parent of "
+        f"{start} or {Path.cwd()} holds utils/config.py"
+    )
+
+
+sys.path.insert(0, str(_repo_root()))
+
 import argparse
 import sys
 from pathlib import Path
@@ -36,7 +57,6 @@ from sklearn.linear_model import Ridge
 from sklearn.model_selection import LeaveOneGroupOut
 from sklearn.preprocessing import StandardScaler
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from utils.config import load_config  # noqa: E402
 from utils.data_loading import (  # noqa: E402
@@ -57,7 +77,6 @@ CONTROL_TREATMENT = "DMSO"
 # scores -1,000 has been fitted to noise on too few wells.
 UNIDENTIFIABLE_R2 = -10.0
 
-
 def add_position(frame: pd.DataFrame) -> pd.DataFrame:
     """Add the plate row and column of each well as numbers."""
     out = frame.copy()
@@ -65,7 +84,6 @@ def add_position(frame: pd.DataFrame) -> pd.DataFrame:
     out["Metadata_row"] = wells.str[0].map(lambda c: ord(c) - ord("A"))
     out["Metadata_column"] = wells.str[1:].astype(int)
     return out
-
 
 def position_r2(
     frame: pd.DataFrame, features: list[str], target: str, seed: int
@@ -100,7 +118,6 @@ def position_r2(
     total = float(np.sum((y - y.mean()) ** 2))
     return 1.0 - residual / total if total > 0 else 0.0
 
-
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse the command line arguments."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -110,7 +127,6 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--time-step", type=int, default=24)
     parser.add_argument("--seed", type=int, default=0)
     return parser.parse_args(argv)
-
 
 def main(argv: list[str] | None = None) -> int:
     """Compare how much position each feature set carries."""
@@ -220,6 +236,15 @@ def main(argv: list[str] | None = None) -> int:
     )
     return 0
 
+# run_step reads the real command line as a script and takes the
+# defaults in a notebook, and raises only when the step fails.
+#
+# The guard still matters in a notebook, where __name__ is
+# __main__ and the cell runs. Without it, importing the
+# converted script runs the whole analysis: pytest collects the
+# steps named test_*.py, so an unguarded call made them execute
+# at collection and parse pytest's own argv.
+from utils.notebooks import run_step  # noqa: E402
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    run_step(main)

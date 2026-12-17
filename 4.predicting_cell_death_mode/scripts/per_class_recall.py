@@ -28,6 +28,27 @@ Run:
 
 from __future__ import annotations
 
+# Notebooks have no __file__, scripts do, and both need the repo root on
+# sys.path before anything in utils can be imported. Walking up to the
+# directory that holds utils/config.py answers for both, and does not care
+# where Jupyter was started from.
+import sys
+from pathlib import Path
+
+
+def _repo_root() -> Path:
+    start = Path(globals().get("__file__", "notebook")).resolve()
+    for candidate in (start, *start.parents, *Path.cwd().resolve().parents):
+        if (candidate / "utils" / "config.py").is_file():
+            return candidate
+    raise RuntimeError(
+        "could not find the repository root: no parent of "
+        f"{start} or {Path.cwd()} holds utils/config.py"
+    )
+
+
+sys.path.insert(0, str(_repo_root()))
+
 import argparse
 import sys
 from pathlib import Path
@@ -36,8 +57,6 @@ import numpy as np
 import pandas as pd
 from sklearn.model_selection import LeaveOneGroupOut
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from utils.models import build_model
 
@@ -56,7 +75,6 @@ from utils.results import resolve_output, write_results  # noqa: E402
 
 # The control wells are scattered; every other condition is blocked.
 SCATTERED_LABEL = "control"
-
 
 def recall_per_class(
     at_time: pd.DataFrame, features: list[str], seed: int
@@ -86,7 +104,6 @@ def recall_per_class(
         for label in np.unique(y)
     }
 
-
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse the command line arguments."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -113,7 +130,6 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--seed", type=int, default=0)
     return parser.parse_args(argv)
-
 
 def main(argv: list[str] | None = None) -> int:
     """Report recall per class over time."""
@@ -199,6 +215,15 @@ def main(argv: list[str] | None = None) -> int:
             )
     return 0
 
+# run_step reads the real command line as a script and takes the
+# defaults in a notebook, and raises only when the step fails.
+#
+# The guard still matters in a notebook, where __name__ is
+# __main__ and the cell runs. Without it, importing the
+# converted script runs the whole analysis: pytest collects the
+# steps named test_*.py, so an unguarded call made them execute
+# at collection and parse pytest's own argv.
+from utils.notebooks import run_step  # noqa: E402
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    run_step(main)

@@ -4978,3 +4978,57 @@ def test_the_two_window_tables_match_their_files():
                     f"module 4's window table gives '{label}' a {name} of "
                     f"{stated} but the file gives {actual:.5f}"
                 )
+
+
+def test_the_notebook_argv_helper_answers_for_both_places():
+    """A script reads the command line, a notebook takes the defaults.
+
+    The converted scripts/ copies are what run_all.sh executes with real
+    flags, and the notebooks are what a person opens. The same code serves
+    both, so this helper is the only thing standing between a notebook and
+    argparse choking on the kernel's own -f /run/user/.../kernel.json.
+    """
+    import builtins
+
+    from utils.notebooks import in_notebook, notebook_argv, run_step
+
+    assert in_notebook() is False, (
+        "pytest is not a notebook, so in_notebook must say so"
+    )
+    assert notebook_argv() is None, (
+        "as a script the helper must return None, so argparse reads the "
+        "real command line that run_all.sh passes"
+    )
+
+    # Stand in for IPython the way IPython does it, by putting get_ipython
+    # into builtins. Importing IPython would not answer the question: it
+    # imports fine in a plain script too, now that ipykernel is installed.
+    builtins.get_ipython = lambda: object()  # type: ignore[attr-defined]
+    try:
+        assert in_notebook() is True, (
+            "with get_ipython in builtins the helper must report a notebook"
+        )
+        assert notebook_argv() == [], (
+            "inside a notebook the helper must return an empty list, so "
+            "argparse takes every default instead of parsing kernel flags"
+        )
+    finally:
+        del builtins.get_ipython  # type: ignore[attr-defined]
+
+    assert notebook_argv() is None, "the builtins change must not leak"
+
+    # run_step raises only on a non-zero status: a notebook showing a
+    # SystemExit traceback after a successful run reads as a crash, and a
+    # script that swallows a failure lets run_all.sh walk past it.
+    assert run_step(lambda argv: 0, argv=[]) == 0
+    assert run_step(lambda argv: None, argv=[]) == 0, (
+        "a main that returns None has succeeded"
+    )
+    try:
+        run_step(lambda argv: 3, argv=[])
+    except SystemExit as exit_status:
+        assert exit_status.code == 3, (
+            "the failing status must reach the shell unchanged"
+        )
+    else:
+        raise AssertionError("run_step must raise SystemExit on a failure")

@@ -24,6 +24,27 @@ Run:
     python 4.predicting_cell_death_mode/scripts/held_out_specification_check.py
 """
 
+# Notebooks have no __file__, scripts do, and both need the repo root on
+# sys.path before anything in utils can be imported. Walking up to the
+# directory that holds utils/config.py answers for both, and does not care
+# where Jupyter was started from.
+import sys
+from pathlib import Path
+
+
+def _repo_root() -> Path:
+    start = Path(globals().get("__file__", "notebook")).resolve()
+    for candidate in (start, *start.parents, *Path.cwd().resolve().parents):
+        if (candidate / "utils" / "config.py").is_file():
+            return candidate
+    raise RuntimeError(
+        "could not find the repository root: no parent of "
+        f"{start} or {Path.cwd()} holds utils/config.py"
+    )
+
+
+sys.path.insert(0, str(_repo_root()))
+
 # This script runs its analysis at module level, so importing it would run
 # that analysis AND overwrite its results file. That happened once:
 # measure_floor_noise.py imported two_class_death_mode for its data and
@@ -72,7 +93,9 @@ _ap.add_argument("--time-step", type=int, default=8,
                  help="Every Nth timepoint. This was a hardcoded 24, which is "
                       "above the audit's smoke threshold, so the script's own "
                       "default produced a run too coarse to report.")
-_args = _ap.parse_args()
+from utils.notebooks import notebook_argv  # noqa: E402
+
+_args = _ap.parse_args(notebook_argv())
 times = narrowed_timepoints(config.window, wl.Metadata_Time.unique(),
                             _args.max_timepoint, _args.time_step)
 wl = wl.loc[wl.Metadata_Time.isin(times)]

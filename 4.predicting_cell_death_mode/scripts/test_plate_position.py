@@ -35,6 +35,27 @@ Run:
 
 from __future__ import annotations
 
+# Notebooks have no __file__, scripts do, and both need the repo root on
+# sys.path before anything in utils can be imported. Walking up to the
+# directory that holds utils/config.py answers for both, and does not care
+# where Jupyter was started from.
+import sys
+from pathlib import Path
+
+
+def _repo_root() -> Path:
+    start = Path(globals().get("__file__", "notebook")).resolve()
+    for candidate in (start, *start.parents, *Path.cwd().resolve().parents):
+        if (candidate / "utils" / "config.py").is_file():
+            return candidate
+    raise RuntimeError(
+        "could not find the repository root: no parent of "
+        f"{start} or {Path.cwd()} holds utils/config.py"
+    )
+
+
+sys.path.insert(0, str(_repo_root()))
+
 import argparse
 import sys
 from pathlib import Path
@@ -44,8 +65,6 @@ import pandas as pd
 from sklearn.metrics import balanced_accuracy_score
 from sklearn.model_selection import LeaveOneGroupOut
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from utils.models import build_model
 
@@ -61,7 +80,6 @@ from utils.data_loading import (  # noqa: E402
 )
 from utils.labels import add_treatment_columns
 from utils.results import resolve_output, write_results  # noqa: E402
-
 
 def add_position_columns(frame: pd.DataFrame) -> pd.DataFrame:
     """Add the plate row and column of each well as numbers.
@@ -79,7 +97,6 @@ def add_position_columns(frame: pd.DataFrame) -> pd.DataFrame:
     out["Metadata_row"] = wells.str[0].map(lambda letter: ord(letter) - ord("A"))
     out["Metadata_column"] = wells.str[1:].astype(int)
     return out
-
 
 def score(
     frame: pd.DataFrame,
@@ -109,7 +126,6 @@ def score(
         predictions[test_index] = model.predict(X[test_index])
     return float(balanced_accuracy_score(y, predictions))
 
-
 def shuffle_labels_by_block(
     frame: pd.DataFrame, seed: int, label_column: str = "Metadata_death_mode"
 ) -> pd.DataFrame:
@@ -138,7 +154,6 @@ def shuffle_labels_by_block(
     out = frame.copy()
     out[label_column] = out["Metadata_treatment"].map(mapping)
     return out
-
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse the command line arguments."""
@@ -174,7 +189,6 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
              "a p-value under 0.05 to be possible at all.",
     )
     return parser.parse_args(argv)
-
 
 def main(argv: list[str] | None = None) -> int:
     """Run both position checks."""
@@ -363,6 +377,15 @@ def main(argv: list[str] | None = None) -> int:
     )
     return 0
 
+# run_step reads the real command line as a script and takes the
+# defaults in a notebook, and raises only when the step fails.
+#
+# The guard still matters in a notebook, where __name__ is
+# __main__ and the cell runs. Without it, importing the
+# converted script runs the whole analysis: pytest collects the
+# steps named test_*.py, so an unguarded call made them execute
+# at collection and parse pytest's own argv.
+from utils.notebooks import run_step  # noqa: E402
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    run_step(main)

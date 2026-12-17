@@ -26,6 +26,27 @@ Run:
 
 from __future__ import annotations
 
+# Notebooks have no __file__, scripts do, and both need the repo root on
+# sys.path before anything in utils can be imported. Walking up to the
+# directory that holds utils/config.py answers for both, and does not care
+# where Jupyter was started from.
+import sys
+from pathlib import Path
+
+
+def _repo_root() -> Path:
+    start = Path(globals().get("__file__", "notebook")).resolve()
+    for candidate in (start, *start.parents, *Path.cwd().resolve().parents):
+        if (candidate / "utils" / "config.py").is_file():
+            return candidate
+    raise RuntimeError(
+        "could not find the repository root: no parent of "
+        f"{start} or {Path.cwd()} holds utils/config.py"
+    )
+
+
+sys.path.insert(0, str(_repo_root()))
+
 import argparse
 import sys
 from pathlib import Path
@@ -35,7 +56,6 @@ import pandas as pd
 from sklearn.metrics import balanced_accuracy_score, confusion_matrix
 from sklearn.model_selection import LeaveOneGroupOut
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from utils.results import describe_path, resolve_output, write_json_results  # noqa: E402
 from utils.config import load_config, repo_root  # noqa: E402
@@ -53,7 +73,6 @@ from utils.labels import add_treatment_columns  # noqa: E402
 from utils.splits import WellSplit, add_split_column  # noqa: E402
 
 FEATURE_SETS = ("hci", "single_marker", "hci_and_single_marker", "shape")
-
 
 def cross_validate_by_well(
     frame: pd.DataFrame,
@@ -139,7 +158,6 @@ def cross_validate_by_well(
         "well_votes": votes,
     }
 
-
 def evaluate_on_test_wells(
     labelled: pd.DataFrame, features: list[str], seed: int
 ) -> dict | None:
@@ -200,7 +218,6 @@ def evaluate_on_test_wells(
         },
     }
 
-
 def predict_held_out(
     train_frame: pd.DataFrame,
     held_out_frame: pd.DataFrame,
@@ -236,7 +253,6 @@ def predict_held_out(
     out = pd.DataFrame(probabilities, columns=classes)
     out["Metadata_treatment"] = held_out_frame["Metadata_treatment"].to_numpy()
     return out.groupby("Metadata_treatment")[classes].mean()
-
 
 def held_out_stability(
     train_frame: pd.DataFrame,
@@ -300,7 +316,6 @@ def held_out_stability(
         )
     return pd.DataFrame(rows).set_index("Metadata_treatment")
 
-
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse the command line arguments."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -347,7 +362,6 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         ),
     )
     return parser.parse_args(argv)
-
 
 def main(argv: list[str] | None = None) -> int:
     """Train, cross validate and predict the held-out treatments."""
@@ -605,6 +619,15 @@ def main(argv: list[str] | None = None) -> int:
         )
     return 0
 
+# run_step reads the real command line as a script and takes the
+# defaults in a notebook, and raises only when the step fails.
+#
+# The guard still matters in a notebook, where __name__ is
+# __main__ and the cell runs. Without it, importing the
+# converted script runs the whole analysis: pytest collects the
+# steps named test_*.py, so an unguarded call made them execute
+# at collection and parse pytest's own argv.
+from utils.notebooks import run_step  # noqa: E402
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    run_step(main)

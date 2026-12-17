@@ -10,6 +10,27 @@ Run:
     python 4.predicting_cell_death_mode/scripts/intensity_across_channels.py
 """
 
+# Notebooks have no __file__, scripts do, and both need the repo root on
+# sys.path before anything in utils can be imported. Walking up to the
+# directory that holds utils/config.py answers for both, and does not care
+# where Jupyter was started from.
+import sys
+from pathlib import Path
+
+
+def _repo_root() -> Path:
+    start = Path(globals().get("__file__", "notebook")).resolve()
+    for candidate in (start, *start.parents, *Path.cwd().resolve().parents):
+        if (candidate / "utils" / "config.py").is_file():
+            return candidate
+    raise RuntimeError(
+        "could not find the repository root: no parent of "
+        f"{start} or {Path.cwd()} holds utils/config.py"
+    )
+
+
+sys.path.insert(0, str(_repo_root()))
+
 # This script runs its analysis at module level, so importing it would run
 # that analysis AND overwrite its results file. That happened once:
 # measure_floor_noise.py imported two_class_death_mode for its data and
@@ -80,7 +101,9 @@ _ap.add_argument("--block-shuffles", type=int, default=15,
                  help="Block shuffles averaged for the grouping "
                       "floor. At 3 the floor moved the gain "
                       "figures by up to 0.1 between time steps.")
-_args = _ap.parse_args()
+from utils.notebooks import notebook_argv  # noqa: E402
+
+_args = _ap.parse_args(notebook_argv())
 times = narrowed_timepoints(config.window, lab.Metadata_Time.unique(),
                             _args.max_timepoint, _args.time_step)
 print(f"pyroptosis vs control | window {config.window.label()}")

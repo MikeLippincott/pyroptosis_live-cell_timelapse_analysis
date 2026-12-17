@@ -10,6 +10,27 @@ Run:
 
 from __future__ import annotations
 
+# Notebooks have no __file__, scripts do, and both need the repo root on
+# sys.path before anything in utils can be imported. Walking up to the
+# directory that holds utils/config.py answers for both, and does not care
+# where Jupyter was started from.
+import sys
+from pathlib import Path
+
+
+def _repo_root() -> Path:
+    start = Path(globals().get("__file__", "notebook")).resolve()
+    for candidate in (start, *start.parents, *Path.cwd().resolve().parents):
+        if (candidate / "utils" / "config.py").is_file():
+            return candidate
+    raise RuntimeError(
+        "could not find the repository root: no parent of "
+        f"{start} or {Path.cwd()} holds utils/config.py"
+    )
+
+
+sys.path.insert(0, str(_repo_root()))
+
 import argparse
 import sys
 from pathlib import Path
@@ -21,7 +42,6 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import pandas as pd  # noqa: E402
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from utils.config import load_config, repo_root  # noqa: E402
 from utils.plotting import label_time_axis  # noqa: E402
@@ -51,7 +71,6 @@ FEATURE_SET_LABELS = {
     "all": "all features",
 }
 
-
 def first_crossing(curve: pd.DataFrame, threshold: float) -> int | None:
     """Return the first timepoint where the curve reaches a threshold.
 
@@ -65,7 +84,6 @@ def first_crossing(curve: pd.DataFrame, threshold: float) -> int | None:
     reached = curve.loc[curve["mean_average_precision"] >= threshold]
     return None if reached.empty else int(reached["Metadata_Time"].iloc[0])
 
-
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse the command line arguments."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -76,7 +94,6 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="mAP value used to report when each feature set first detects.",
     )
     return parser.parse_args(argv)
-
 
 def main(argv: list[str] | None = None) -> int:
     """Draw the mAP-over-time figure."""
@@ -211,6 +228,15 @@ def main(argv: list[str] | None = None) -> int:
     print(f"\nWrote {describe_path(out_path)}")
     return 0
 
+# run_step reads the real command line as a script and takes the
+# defaults in a notebook, and raises only when the step fails.
+#
+# The guard still matters in a notebook, where __name__ is
+# __main__ and the cell runs. Without it, importing the
+# converted script runs the whole analysis: pytest collects the
+# steps named test_*.py, so an unguarded call made them execute
+# at collection and parse pytest's own argv.
+from utils.notebooks import run_step  # noqa: E402
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    run_step(main)

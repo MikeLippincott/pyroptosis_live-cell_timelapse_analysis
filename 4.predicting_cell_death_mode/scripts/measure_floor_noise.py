@@ -9,6 +9,28 @@ But regenerating the two-class table moved the floor the OTHER way, from
 not a bias, so this measures it: estimate the floor many times at each
 shuffle count and look at both the mean and the spread.
 """
+
+# Notebooks have no __file__, scripts do, and both need the repo root on
+# sys.path before anything in utils can be imported. Walking up to the
+# directory that holds utils/config.py answers for both, and does not care
+# where Jupyter was started from.
+import sys
+from pathlib import Path
+
+
+def _repo_root() -> Path:
+    start = Path(globals().get("__file__", "notebook")).resolve()
+    for candidate in (start, *start.parents, *Path.cwd().resolve().parents):
+        if (candidate / "utils" / "config.py").is_file():
+            return candidate
+    raise RuntimeError(
+        "could not find the repository root: no parent of "
+        f"{start} or {Path.cwd()} holds utils/config.py"
+    )
+
+
+sys.path.insert(0, str(_repo_root()))
+
 import argparse
 import sys
 from pathlib import Path
@@ -55,7 +77,6 @@ from utils.results import (  # noqa: E402
 )
 from utils.metrics import leave_one_well_out_score  # noqa: E402
 
-
 def score(frame, features):
     """Leave-one-well-out balanced accuracy, shared with module 4."""
     return leave_one_well_out_score(frame, features, build_model, 0)
@@ -75,7 +96,9 @@ _ap.add_argument("--repeats", type=int, default=12,
 _ap.add_argument("--output", type=Path, default=None,
                  help="Where to write the per-repeat floor estimates. "
                       "Defaults to the module's results directory.")
-_args = _ap.parse_args()
+from utils.notebooks import notebook_argv  # noqa: E402
+
+_args = _ap.parse_args(notebook_argv())
 _config = load_config()
 
 _columns = list_columns(_config, "normalized")
