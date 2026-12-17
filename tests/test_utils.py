@@ -1718,3 +1718,120 @@ def test_the_two_readmes_do_not_contradict_each_other():
         f"the root README should quote the position-only accuracy "
         f"{position:.3f} from the results file"
     )
+
+
+def test_no_readme_quotes_a_file_the_audit_rejects():
+    """Numbers from a file the audit flags must not be stated as fact.
+
+    Module 1's README quoted HCI +0.079 and SYTOX -0.094 from
+    death_mode_window69.parquet while check_results.py was already printing
+    that the file's grouping floor came from 6 block shuffles, too few to
+    pin it, which UNDERESTIMATES the floor and inflates every gain in the
+    file. The warning was on screen and the claim was written anyway.
+
+    So: any results file a README names must pass the audit's own settings
+    checks, whatever its window.
+    """
+    import re
+
+    import check_results as audit
+    import pandas as pd
+
+    from utils.config import repo_root
+
+    root = repo_root()
+    readmes = {p: p.read_text() for p in root.glob("*/README.md")}
+    readmes[root / "README.md"] = (root / "README.md").read_text()
+
+    problems = []
+    for results in sorted(root.glob("*/results/*.parquet")):
+        quoted_in = [p for p, text in readmes.items() if results.name in text]
+        if not quoted_in:
+            continue
+        frame = pd.read_parquet(results)
+        settings = audit.settings_of(frame) if hasattr(audit, "settings_of") else None
+        if settings is None:
+            import json
+
+            settings = json.loads(frame["Meta_settings"].iloc[0])
+        shuffles = settings.get("block_shuffles")
+        if shuffles is not None and shuffles < audit.MIN_BLOCK_SHUFFLES:
+            problems.append(
+                f"{results.name} has block_shuffles={shuffles} and is quoted "
+                f"in {', '.join(p.parent.name or 'root' for p in quoted_in)}"
+            )
+
+    assert not problems, (
+        "a README quotes numbers from a file whose grouping floor is too "
+        "thinly estimated, which inflates every gain in it:\n  "
+        + "\n  ".join(problems)
+    )
+
+
+def test_module_2_tables_match_their_file():
+    """Module 2's numbers were correct; this keeps them that way.
+
+    Every drift found in this repository was in module 4, and all of it
+    had one cause: files regenerated at changed settings while the prose
+    stayed. Module 2 did not drift because its results file was not
+    re-run, which is luck rather than a property of the module.
+    """
+    import re
+
+    import pandas as pd
+    from scipy.stats import wilcoxon
+
+    from utils.config import repo_root
+
+    root = repo_root()
+    path = root / "2.EDA" / "results" / "map_over_time.parquet"
+    if not path.is_file():
+        import pytest
+
+        pytest.skip("the mAP results file has not been generated yet")
+
+    frame = pd.read_parquet(path)
+    readme = (root / "2.EDA" / "README.md").read_text()
+
+    # The per-treatment mAP table.
+    per_treatment = (
+        frame[frame["feature_set"] == "hci"]
+        .groupby("Metadata_treatment")["mean_average_precision"]
+        .mean()
+    )
+    for treatment, column in (
+        ("UM5856_3+MCC950_10", "UM5856 3 + MCC950"),
+        ("DMSO", "DMSO"),
+        ("Nigericin_3+LPS_1", "Nigericin 3 + LPS"),
+    ):
+        row = re.search(
+            rf"^\| \*?\*?{re.escape(column)}\*?\*? \| \*?\*?([\d.]+)\*?\*? \|",
+            readme,
+            re.MULTILINE,
+        )
+        assert row, f"module 2's table has no {column} row"
+        assert abs(float(row.group(1)) - per_treatment[treatment]) < 0.002, (
+            f"module 2 states {column} at {row.group(1)} but the file gives "
+            f"{per_treatment[treatment]:.3f}"
+        )
+
+    # The paired early/late advantage.
+    wide = frame.pivot_table(
+        index=["Metadata_treatment", "Metadata_Time"],
+        columns="feature_set",
+        values="mean_average_precision",
+    ).dropna(subset=["hci", "single_marker"])
+    treated = wide[~wide.index.get_level_values(0).isin({"DMSO"})]
+    early = treated[treated.index.get_level_values(1) < 100]
+    advantage = (early["hci"] - early["single_marker"]).mean()
+    p_value = wilcoxon(
+        early["hci"], early["single_marker"], alternative="greater"
+    ).pvalue
+
+    assert abs(advantage - 0.086) < 0.002, (
+        f"module 2 states an early advantage of +0.086; recomputing from "
+        f"the file gives {advantage:+.3f}"
+    )
+    assert p_value < 1e-4, (
+        f"module 2 states p = 3.6e-05 early; recomputing gives {p_value:.2g}"
+    )

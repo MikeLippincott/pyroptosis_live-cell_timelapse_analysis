@@ -70,9 +70,29 @@ apply it: the cut was chosen from control drift, not from the result, but
 it lands where the result lives.
 
 Module 4's own re-run inside this window is in
-`death_mode_window69.parquet`, and it holds: HCI +0.079 above its floor,
-SYTOX -0.094, with shape's contribution collapsing, which is what the
-crowding confound predicts.
+`death_mode_window69.parquet`, at 15 block shuffles:
+
+| Feature set | Accuracy | Grouping floor | Gain |
+| --- | --- | --- | --- |
+| HCI | 0.665 | 0.621 | **+0.044** |
+| HCI + SYTOX | 0.659 | 0.606 | +0.053 |
+| shape | 0.617 | 0.599 | +0.019 |
+| SYTOX | 0.435 | 0.537 | **-0.102** |
+
+The directions hold: HCI gains, SYTOX sits below its own floor, and shape's
+contribution collapses, which is what the crowding confound predicts.
+
+**But the size of the HCI gain argues against the cut.** An earlier version
+of this section reported +0.079 for HCI, taken from a run with 6 block
+shuffles that the audit was already flagging as too few to pin the floor.
+At 15 shuffles the gain is +0.044, little more than half of it. Meanwhile
+HCI gains +0.092 over the early window of the full run, timepoints 1 to 99.
+
+So narrowing to timepoints 1-69 does **not** sharpen the result; it roughly
+halves it. That is a reason to leave the window alone, and it is the
+opposite of what the earlier inflated number suggested. The machinery to
+apply the cut is tested and ready, and the evidence now points away from
+using it.
 
 ## Open questions
 

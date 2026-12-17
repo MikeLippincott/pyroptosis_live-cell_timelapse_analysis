@@ -555,6 +555,22 @@ running the whole thing end to end would have shown it: every individual
 script was correct, and the audit was correct, and the wiring between them
 was not.
 
+### Where the drift was, and why
+
+Every number found drifting in this repository was in module 4. Modules 2
+and 3 reproduce their READMEs exactly: module 2's per-treatment mAP table
+and its paired early advantage of +0.086 at p = 3.6e-05 both recompute
+from `map_over_time.parquet` to the stated digits.
+
+That is not because module 2 is better written. It is because its results
+file was never re-run at changed settings. **All of the drift had one
+cause: a file regenerated with a different shuffle count or time step
+while the prose that quoted it stayed as it was.** Module 4 was re-run
+repeatedly today, which is exactly why it drifted and module 2 did not.
+
+Six tests now pin stated numbers to the files that produce them, module 2
+included, so the next re-run fails loudly instead of leaving prose behind.
+
 ### Death mode is perfectly confounded with plate column
 
 Checked directly against the data rather than assumed:
