@@ -150,7 +150,72 @@ def main(argv: list[str] | None = None) -> int:
         "on the imaging interval, which is unconfirmed, so this counts "
         "rather than judges."
     )
+
+    map_path = repo_root() / "2.EDA" / "results" / "map_over_time.parquet"
+    if map_path.is_file():
+        report_map_agreement(map_path, config)
     return 0
+
+
+def report_map_agreement(map_path: Path, config) -> None:
+    """Does module 2's mAP also separate the quiet conditions?
+
+    If mAP tracked biological activity, the quiet conditions should score
+    low and the inducers high. It partly does, and where it fails is the
+    point: mAP measures whether a treatment's replicates AGREE, which a
+    reproducibly quiet condition satisfies as well as a reproducibly dying
+    one.
+
+    Args:
+        map_path: Module 2's results.
+        config: The loaded config, for the window check.
+    """
+    from scipy import stats
+
+    results = read_results(map_path, config.window)
+    hci = results.loc[results["feature_set"] == "hci"]
+    per_treatment = hci.groupby("Metadata_treatment")[
+        "mean_average_precision"
+    ].mean()
+
+    quiet = per_treatment[per_treatment.index.isin(QUIET_CONDITIONS)]
+    active = per_treatment[~per_treatment.index.isin(QUIET_CONDITIONS)]
+
+    print("\nDoes module 2's mAP separate the same quiet conditions?")
+    print(
+        f"  quiet  n={len(quiet)} mean mAP {quiet.mean():.3f} "
+        f"(range {quiet.min():.3f}-{quiet.max():.3f})"
+    )
+    print(
+        f"  active n={len(active)} mean mAP {active.mean():.3f} "
+        f"(range {active.min():.3f}-{active.max():.3f})"
+    )
+    test = stats.mannwhitneyu(active, quiet, alternative="greater")
+    print(f"  Mann-Whitney one-sided p = {test.pvalue:.4f}")
+
+    # The ranking matters more than the average here, because the whole
+    # hypothesis is about detecting pyroptosis.
+    intruders = active[active <= quiet.max()].sort_values()
+    if len(intruders):
+        print(
+            f"\n  But {len(intruders)} active condition(s) score inside the "
+            "quiet range:"
+        )
+        for treatment, value in intruders.items():
+            print(f"      {treatment:<24}{value:.3f}")
+        print(
+            f"  The highest-scoring quiet condition reaches "
+            f"{quiet.max():.3f}, above them."
+        )
+        if any("Nigericin" in name for name in intruders.index):
+            print(
+                "  Those include the nigericin + LPS arms, the canonical "
+                "pyroptosis inducers this analysis trains on. mAP ranking a "
+                "rescued control above them is the clearest evidence that "
+                "mAP measures replicate agreement rather than biological "
+                "activity, and should not carry a claim about detecting "
+                "pyroptosis."
+            )
 
 
 if __name__ == "__main__":

@@ -33,6 +33,37 @@ Per treatment in the early window, the pyroptosis inducers favour HCI
 (nigericin + LPS 5 uM +0.222, flagellin +0.11 to +0.12), while UM5856 alone
 is the one condition favouring SYTOX (-0.134 at 10 uM).
 
+## mAP ranks a rescued control above the pyroptosis inducers
+
+The clearest limit on this module, found by reconciling it against modules
+3 and 4. Mean HCI mAP per treatment, against whether modules 3 and 4
+independently call that condition quiet:
+
+| Treatment | mAP | quiet? |
+| --- | --- | --- |
+| UM5856 3 + MCC950 | 0.228 | yes |
+| DMSO | 0.232 | yes |
+| **Nigericin 3 + LPS** | **0.335** | no |
+| Flagellin 0.1 | 0.359 | yes |
+| Flagellin 1 | 0.365 | yes |
+| **Nigericin 5 + LPS** | **0.428** | no |
+| UM5856 10 + MCC950 | 0.465 | yes |
+| ... | | |
+| Staurosporin 1 | 0.875 | no |
+
+On average the separation holds: quiet conditions mean 0.330, active 0.633,
+Mann-Whitney one-sided p = 0.0093. But the ranking fails exactly where the
+hypothesis lives. **Both nigericin + LPS arms, the canonical pyroptosis
+inducers this analysis trains on, score inside the quiet range**, and a
+rescued MCC950 control outranks them at 0.465.
+
+This is the clearest evidence that mAP measures replicate AGREEMENT, not
+biological activity: a reproducibly quiet condition satisfies it as well as
+a reproducibly dying one. mAP should not carry a claim about detecting
+pyroptosis, and module 4 is where that claim rests.
+
+Run `python 3.compare_sytox_to_CL/scripts/reconcile_with_module4.py`.
+
 ## Cautions
 
 * **DMSO is drawn as a floor, not averaged in.** A negative control's

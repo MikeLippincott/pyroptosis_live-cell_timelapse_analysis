@@ -95,6 +95,14 @@ README claimed:
 Module 4 asks the same question with a control module 2 lacks, and that is
 where the claim rests.
 
+A third limit, and the sharpest: **mAP ranks a rescued control above the
+canonical pyroptosis inducers.** Both nigericin + LPS arms score 0.335 and
+0.428, inside the range of conditions modules 3 and 4 independently call
+quiet, while UM5856 10 + MCC950 reaches 0.465. The averages do separate
+(0.330 against 0.633, p = 0.0093), but the ranking fails exactly where the
+hypothesis lives, because mAP rewards replicates for AGREEING and a
+reproducibly quiet well agrees as readily as a reproducibly dying one.
+
 Modules 3 and 4 also corroborate each other. The 13 wells module 3 never saw
 depart are exactly the conditions module 4 independently calls control, and
 the wells module 3 saw only through SYTOX are all such conditions too, so
