@@ -2119,3 +2119,43 @@ def test_the_readme_does_not_assert_the_retracted_bias_claim():
         "grouping-floor estimate is unbiased and noisy, not biased low.\n  "
         + "\n  ".join(offenders)
     )
+
+
+def test_the_one_compound_per_class_limit_is_recorded():
+    """Each label is one compound, and that bounds every claim here.
+
+    pyroptosis is nigericin+LPS at two doses, apoptosis is staurosporine
+    at two doses, control is DMSO. Two doses of one compound are not two
+    independent examples of a death mode, so the module's accuracies are
+    strictly accuracy at telling three compounds apart.
+
+    This went undocumented while the README accumulated sections on
+    shuffle counts and floor estimates, which affect precision rather
+    than meaning. The test fires if a label ever covers only one compound
+    without the limitation being written down, and also if a second
+    compound is added to a class and the warning is left standing.
+    """
+    from utils.config import repo_root
+    from utils.labels import DEATH_MODE_LABELS
+
+    compounds_per_label: dict[str, set[str]] = {}
+    for treatment, label in DEATH_MODE_LABELS.items():
+        # The compound is the treatment name without its dose.
+        stem = "+".join(part.rsplit("_", 1)[0] for part in treatment.split("+"))
+        compounds_per_label.setdefault(label, set()).add(stem)
+
+    single = {k for k, v in compounds_per_label.items() if len(v) == 1}
+    readme = (repo_root() / "4.predicting_cell_death_mode" / "README.md").read_text()
+    recorded = "Each class is one compound" in readme
+
+    if single:
+        assert recorded, (
+            "these labels cover only one compound each, so the module "
+            f"cannot separate the signature from the compound: {sorted(single)}. "
+            "That limit must be stated in module 4's README."
+        )
+    else:
+        assert not recorded, (
+            "every label now covers more than one compound, so the "
+            "'Each class is one compound' section is stale and should go."
+        )

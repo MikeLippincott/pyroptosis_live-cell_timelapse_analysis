@@ -298,6 +298,55 @@ No single feature separates the 6 pyroptosis wells from the 4 controls:
 0 of the 10 largest movers do. The advantage is multivariate. These mean
 differences are also not floor-corrected, unlike the gains above.
 
+## Each class is one compound, which is the deepest limit here
+
+The three labels are not three death modes. They are three **compounds**:
+
+| Label | Treatments | Wells |
+| --- | --- | --- |
+| control | DMSO | 4 |
+| pyroptosis | Nigericin+LPS, two doses | 6 |
+| apoptosis | Staurosporine, two doses | 6 |
+
+Two doses of one compound are not two independent examples of a death
+mode. Nothing in this plate can separate "the pyroptosis signature" from
+"the nigericin signature", so every accuracy in this module is, strictly,
+accuracy at telling three compounds apart. A model reading an off-target
+effect of nigericin would score exactly as well.
+
+This outranks the grouping-floor and shuffle-count questions elsewhere in
+this README. Those affect how precisely a number is estimated; this one
+affects what the number means.
+
+### The held-out calls are the only evidence against it, and they help
+
+Forced calls on treatments the model never trained on are weak evidence,
+and one of them is biologically backwards. But two of them bear directly
+on whether the model reads plate column or compound identity, because of
+where those treatments sit:
+
+| Treatment | Column | Call | What it tests |
+| --- | --- | --- | --- |
+| Flagellin_0.1 | **4** | pyroptosis | No pyroptosis training well is in column 4 |
+| UM5856_3 | 2 | pyroptosis | Same column as every apoptosis training well |
+| UM5856_10 | 2 | apoptosis | Same column, opposite call |
+
+Flagellin is an NLRC4 trigger, a **different** route to pyroptosis from
+nigericin's NLRP3. It sits in column 4, which in training holds only DMSO
+and the rescue arms. The model calls it pyroptosis anyway. A model reading
+plate column could not do that.
+
+UM5856_3 and UM5856_10 are both in column 2, the apoptosis column, and get
+opposite calls. A model reading plate column could not do that either.
+
+So the model is **not** simply reading position, and it transfers to a
+pyroptosis trigger acting through a different sensor. That is real
+evidence and it is the best available here. It does not rescue the
+underlying problem: one compound per class means the signature and the
+compound cannot be told apart, and no analysis of this plate can fix it.
+A second pyroptosis trigger as a **labelled** class, on a plate that does
+not confound treatment with column, is what would.
+
 ## The caution that matters most
 
 The absolute accuracies are inflated by the plate layout, and the inflation

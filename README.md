@@ -796,6 +796,26 @@ configured window. The `--max-timepoint 69` defaults remain, because that
 is where the channel result separates from the crowding confound, but they
 can no longer reach outside the window.
 
+## Each class is one compound
+
+The three labels are three compounds, not three death modes: DMSO,
+nigericin+LPS at two doses, staurosporine at two doses. Nothing here can
+separate a pyroptosis signature from a nigericin signature, so every
+accuracy is strictly accuracy at telling three compounds apart.
+
+This outranks every estimation question in this README. Those affect how
+precisely a number is pinned; this affects what it means.
+
+The held-out calls push back on it. Flagellin, an NLRC4 trigger rather
+than nigericin's NLRP3, sits in plate column 4, where training has no
+pyroptosis well at all, and the model calls it pyroptosis. UM5856 at two
+doses sits in column 2 with every apoptosis well and gets opposite calls.
+**A model reading plate position could do neither.** So the model is not
+reading position, and it transfers to a different route to pyroptosis.
+It does not fix the limit: that needs a second labelled pyroptosis
+trigger on a plate that does not confound treatment with column. Module 4
+has the detail.
+
 ## A limit of this plate's design
 
 Each treatment's replicate wells are adjacent: staurosporine is I2, J2, K2;
