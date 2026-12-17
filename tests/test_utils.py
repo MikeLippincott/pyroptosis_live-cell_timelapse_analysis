@@ -2642,3 +2642,39 @@ def test_the_quoted_onset_lead_p_values_match_their_files():
             f"test, but {filename} gives {p_value:.3g}. One of the two "
             "moved without the other"
         )
+
+
+def test_every_figure_a_plot_script_saves_carries_a_stamp():
+    """A savefig without metadata produces a figure the audit cannot check.
+
+    The audit reads a figure's stamp to tell whether it matches the window,
+    came from a smoke run, or predates its own data. A figure saved without
+    one is reported as unstamped, which is correct but only noticed after
+    the fact. Checking the call sites means a new plot script cannot
+    introduce one in the first place.
+    """
+    import ast
+
+    from utils.config import repo_root
+
+    for script in sorted(repo_root().glob("*/scripts/plot_*.py")):
+        tree = ast.parse(script.read_text())
+        saves = [
+            node
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Call)
+            and getattr(node.func, "attr", None) == "savefig"
+        ]
+        assert saves, (
+            f"{script.name} is named plot_* but saves no figure, so either "
+            "it is misnamed or its output is going somewhere unaudited"
+        )
+        for call in saves:
+            keywords = {kw.arg for kw in call.keywords}
+            assert "metadata" in keywords, (
+                f"{script.name} line {call.lineno} calls savefig without "
+                "metadata=, so the figure carries no stamp and the audit "
+                "cannot tell whether it matches the window, came from a "
+                "smoke run, or predates its data. Pass "
+                "metadata=figure_stamp(...)"
+            )
