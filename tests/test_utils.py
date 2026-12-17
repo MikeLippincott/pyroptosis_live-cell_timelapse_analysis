@@ -2415,6 +2415,11 @@ def test_a_script_whose_numbers_are_quoted_writes_them_down():
     The rule here is narrower than "every script must write": a script
     that run_all.sh runs, in a module whose README quotes a signed effect
     size, has to produce something the audit can read.
+
+    A JSON results file counts, but only since the audit learned to read
+    them. When this test first ran it flagged assess_photobleaching and
+    train_death_mode, and both did write: to unstamped JSON that the audit
+    globbed right past. Accepting json.dump here would have hidden that.
     """
     import re
 
@@ -2426,7 +2431,12 @@ def test_a_script_whose_numbers_are_quoted_writes_them_down():
         if script.name not in pipeline:
             continue
         source = script.read_text()
-        if "write_results(" in source or "savefig" in source:
+        writes = (
+            "write_results(" in source
+            or "write_json_results(" in source
+            or "savefig" in source
+        )
+        if writes:
             continue
         readme = script.parent.parent / "README.md"
         if not readme.is_file():
