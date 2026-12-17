@@ -52,6 +52,7 @@ from utils.data_loading import (  # noqa: E402
     load_profiles,
 )
 from utils.labels import add_treatment_columns  # noqa: E402
+from utils.results import write_results  # noqa: E402
 
 # The control wells are scattered; every other condition is blocked.
 SCATTERED_LABEL = "control"
@@ -141,6 +142,18 @@ def main(argv: list[str] | None = None) -> int:
             )
 
     results = pd.DataFrame(records)
+    write_results(
+        results,
+        Path(__file__).resolve().parents[1] / "results" / "per_class_recall.parquet",
+        config.window,
+        settings={
+            "time_step": args.time_step,
+            "n_timepoints": len(timepoints),
+            "early_until": args.early_until,
+            "feature_set": args.feature_set,
+            "profile": args.profile,
+        },
+    )
     table = results.pivot_table(index="label", columns="Metadata_Time", values="recall")
     print("\nRecall per class, leave one well out")
     print(table.round(2).to_string())

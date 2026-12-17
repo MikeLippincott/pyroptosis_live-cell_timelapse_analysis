@@ -416,6 +416,27 @@ so `check_results.py` audits their numbers against the window in force:
 nine, but only by re-running and reading the output. Nothing detects when a
 number quoted from them has gone stale.
 
+### How precise these gain figures are: not very
+
+Running `specification_sweep.py` at a time step of 12 instead of 8, which
+changes only how many timepoints are sampled from the same data:
+
+| Class set | HCI gain at step 8 | at step 12 |
+| --- | --- | --- |
+| all three | +0.105 | +0.125 |
+| pyroptosis / apoptosis | +0.137 | +0.191 |
+| pyroptosis / control | +0.221 | +0.320 |
+| apoptosis / control | +0.012 | +0.069 |
+
+The ordering is unchanged and apoptosis-versus-control remains the only
+class set where HCI does not beat SYTOX significantly (p = 0.180 against
+0.222). **But the magnitudes move by up to 0.1.** The grouping floor is
+averaged over 3 block shuffles, which is too few to pin it down.
+
+So read the ordering, the sign, and the p-values. **Do not read the second
+decimal of any gain figure in this README as stable.** Raising the shuffle
+count is cheap and is the obvious fix; it has not been done.
+
 ### The audit now catches an underpowered cross-check
 
 A one-sided Wilcoxon over n paired timepoints cannot return a p-value below

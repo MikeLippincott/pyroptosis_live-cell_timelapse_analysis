@@ -49,10 +49,11 @@ from sklearn.metrics import balanced_accuracy_score
 from scipy import stats
 from train_death_mode import build_model
 from test_plate_position import shuffle_labels_by_block
-from utils.config import load_config
+from utils.config import load_config, narrowed_timepoints
 from utils.data_loading import (TREATMENT_COLUMNS, aggregate_fovs, drop_degenerate_features,
     feature_columns, feature_sets, list_columns, load_profiles)
 from utils.labels import add_treatment_columns
+from utils.results import write_results
 
 config = load_config()
 cols = list_columns(config, "normalized"); feats = feature_columns(cols)
@@ -61,7 +62,14 @@ f = add_treatment_columns(load_profiles(config, profile="normalized", columns=fe
 f, feats = drop_degenerate_features(f, feats)
 wl = add_treatment_columns(aggregate_fovs(f, feats))
 sets = feature_sets(config, feats)
-EARLY = 100
+
+import argparse
+_ap = argparse.ArgumentParser(description=__doc__)
+_ap.add_argument("--max-timepoint", type=int, default=99,
+                 help="Narrow to this timepoint; the configured window "
+                      "still applies and bounds it.")
+_ap.add_argument("--time-step", type=int, default=8)
+_args = _ap.parse_args()
 
 def score(fr, fl):
     X=fr[fl].to_numpy(float); y=fr["Metadata_death_mode"].to_numpy(); g=fr["Metadata_Well"].to_numpy()
@@ -79,10 +87,11 @@ CLASS_SETS = {
 }
 print(f"{'class set':<20}{'feature set':<16}{'acc':>7}{'floor':>8}{'gain':>8}   HCI-SYTOX")
 out={}
+rows=[]
 for name, classes in CLASS_SETS.items():
     lab = wl.loc[wl["Metadata_death_mode"].isin(classes)]
-    times = sorted(lab.Metadata_Time.unique())
-    times = [t for t in times if t < EARLY][::8]
+    times = narrowed_timepoints(config.window, lab.Metadata_Time.unique(),
+                                _args.max_timepoint, _args.time_step)
     gains={}
     for fs in ["hci","single_marker"]:
         fl=sets[fs]; g=[]
@@ -93,9 +102,32 @@ for name, classes in CLASS_SETS.items():
         acc=np.mean([score(lab.loc[lab.Metadata_Time==t],fl) for t in times])
         gains[fs]=np.array(g)
         print(f"{name:<20}{fs:<16}{acc:>7.3f}{acc-np.mean(g):>8.3f}{np.mean(g):>+8.3f}", end="")
+        rows.append({"class_set": name, "feature_set": fs,
+                     "accuracy": float(acc),
+                     "grouping_floor": float(acc - np.mean(g)),
+                     "gain_above_floor": float(np.mean(g))})
         if fs=="single_marker":
             d=gains["hci"]-gains["single_marker"]
             p=stats.wilcoxon(d,alternative="greater").pvalue
             print(f"   {d.mean():+.3f} ahead {(d>0).mean():.0%} p={p:.3f}")
             out[name]=(d.mean(),p)
+            rows[-1]["hci_minus_sytox"]=float(d.mean())
+            rows[-1]["hci_ahead_fraction"]=float((d>0).mean())
+            rows[-1]["p_value"]=float(p)
         else: print()
+
+# Stamped so check_results.py can audit these numbers against the window.
+_out = Path(__file__).resolve().parents[1] / "results" / "specification_sweep.parquet"
+_out.parent.mkdir(parents=True, exist_ok=True)
+write_results(
+    pd.DataFrame(rows),
+    _out,
+    config.window,
+    settings={
+        "max_timepoint": _args.max_timepoint,
+        "time_step": _args.time_step,
+        "n_timepoints": len(times),
+        "block_shuffles": 3,
+        "profile": "normalized",
+    },
+)
