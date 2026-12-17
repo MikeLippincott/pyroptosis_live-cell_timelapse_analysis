@@ -2159,3 +2159,73 @@ def test_the_one_compound_per_class_limit_is_recorded():
             "every label now covers more than one compound, so the "
             "'Each class is one compound' section is stale and should go."
         )
+
+
+def test_a_script_other_scripts_import_does_no_work_when_imported():
+    """Six scripts import build_model from train_death_mode.py.
+
+    That is safe only because train_death_mode keeps every statement under
+    `if __name__ == "__main__"`. Add one line of module-level work to it
+    and six importers silently start running it, which is the same fault
+    that overwrote a results file earlier, in a shape the write-on-import
+    test cannot see: that test looks for write_results, and a print or a
+    fit would pass it.
+
+    So the property is checked where it actually matters, on any script
+    another script imports.
+    """
+    import ast
+
+    from utils.config import repo_root
+
+    scripts = sorted(repo_root().glob("*/scripts/*.py"))
+    by_stem = {s.stem: s for s in scripts}
+
+    # Which script modules are imported by another script.
+    imported: set[str] = set()
+    for script in scripts:
+        tree = ast.parse(script.read_text())
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and node.module in by_stem:
+                if node.module != script.stem:
+                    imported.add(node.module)
+            elif isinstance(node, ast.Import):
+                for alias in node.names:
+                    if alias.name in by_stem and alias.name != script.stem:
+                        imported.add(alias.name)
+
+    offenders = []
+    for stem in sorted(imported):
+        path = by_stem[stem]
+        tree = ast.parse(path.read_text())
+        for node in tree.body:
+            if isinstance(
+                node,
+                (
+                    ast.Import,
+                    ast.ImportFrom,
+                    ast.FunctionDef,
+                    ast.AsyncFunctionDef,
+                    ast.ClassDef,
+                    ast.Assign,
+                    ast.AnnAssign,
+                ),
+            ):
+                continue
+            if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant):
+                continue  # a docstring
+            if isinstance(node, ast.Expr):
+                call = node.value
+                # sys.path.insert is the one statement a script needs to
+                # reach utils, and it does no analysis.
+                if isinstance(call, ast.Call) and "path" in ast.dump(call.func):
+                    continue
+            if isinstance(node, ast.If) and "__main__" in ast.dump(node.test):
+                continue
+            offenders.append(f"{stem}.py line {node.lineno}: {type(node).__name__}")
+
+    assert not offenders, (
+        "other scripts import these, so anything they do at module level "
+        "runs once per importer. Move it under `if __name__ == "
+        '"__main__":` or into utils:\n  ' + "\n  ".join(offenders)
+    )

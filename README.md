@@ -496,6 +496,8 @@ Beyond the audit, the test suite enforces rules the audit cannot see:
 | A script writing results at module level refuses to be imported | One import overwrote a real result with a smoke run |
 | Every script writing results takes `--output`, and uses it | Two exploratory runs destroyed published files |
 | Every stamped script appears in `run_all.sh` | A stamped file nothing regenerates goes stale forever |
+| A script other scripts import does nothing at module level | Six scripts import `build_model` from `train_death_mode.py` |
+| A label covering one compound is documented as such | All three did, and it was written down nowhere |
 
 Each of these was written after the thing it prevents had already
 happened, which is the honest account: none was foreseen.
