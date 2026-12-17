@@ -95,6 +95,12 @@ README claimed:
 Module 4 asks the same question with a control module 2 lacks, and that is
 where the claim rests.
 
+Modules 3 and 4 also corroborate each other. The 13 wells module 3 never saw
+depart are exactly the conditions module 4 independently calls control, and
+the wells module 3 saw only through SYTOX are all such conditions too, so
+that asymmetry is SYTOX false-positiving rather than detecting more. See
+`3.compare_sytox_to_CL/scripts/reconcile_with_module4.py`.
+
 ### Module 3: the same claim, measured per well, does NOT hold
 
 Module 2 averages a curve over treatments. Module 3 asks the same question

@@ -42,6 +42,37 @@ not about geometry. The two modules measure different things:
 Both readouts notice that something happened at about the same time. Module
 4 shows that only HCI says WHAT happened, and says it early.
 
+## Reconciling with module 4
+
+`reconcile_with_module4.py` checks module 3's onsets against module 4's
+labels. The two share no machinery: one is a distance from a control
+centroid, the other a classifier over a different label set.
+
+**They agree on which wells are quiet.** All 13 wells that neither readout
+ever saw depart are conditions module 4 independently calls control: every
+DMSO well, every flagellin 1 uM well, every UM5856+MCC950 well bar one, and
+one flagellin 0.1 uM well. No silent well is a condition module 4 calls
+pyroptotic or apoptotic.
+
+**The asymmetry is SYTOX false-positiving, not SYTOX detecting more.** This
+module reported more wells seen only by SYTOX than only by HCI, which reads
+as SYTOX being more sensitive. Counting calls made in conditions module 4
+calls control, where a departure is a false positive on the module's own
+terms:
+
+| Readout | Fired in | False positives |
+| --- | --- | --- |
+| HCI | 25 wells | 1 (flagellin 0.1, tp 31) |
+| SYTOX | 27 wells | 3 (tp 4, tp 2, tp 10) |
+
+Both wells seen only by SYTOX are such conditions. So SYTOX's apparent extra
+sensitivity is noise in quiet wells, not detection.
+
+SYTOX also fires much earlier overall: median onset 18 against HCI's 40, and
+12 of its calls land by timepoint 10 against HCI's 5. Whether a departure
+that early is biologically possible depends on the imaging interval, which
+is unconfirmed, so the script counts rather than judges.
+
 ## Three bugs this module had
 
 Recorded because the first two produced a confident, wrong result.
