@@ -3817,3 +3817,124 @@ def test_the_quoted_accuracy_milestones_match_the_curve():
         f"the table gives HCI a lead of {lead.group(1)} timepoints, but "
         f"the two milestones differ by {expected}"
     )
+
+
+def test_the_main_readme_copies_of_two_module_tables_match_their_files():
+    """The third time a table was quoted twice and only one copy checked.
+
+    Module 1's drift table and module 4's specification sweep are both
+    repeated in the top-level README, and both copies were covered by
+    nothing: the module copies had tests, which made the duplicates look
+    tested. The plate-position row was the first instance of this and the
+    sweep's difference column the second.
+
+    The drift rows also carry their sign as a word, 'rose' or 'fell', so
+    the word is checked against the sign rather than only the magnitude.
+    """
+    import re
+
+    from utils.config import repo_root
+    from utils.results import read_json_results, read_results
+
+    readme = (repo_root() / "README.md").read_text()
+
+    drift_path = (
+        repo_root()
+        / "1.assess_photobleaching_and_clean"
+        / "results"
+        / "photobleaching_summary.json"
+    )
+    if drift_path.is_file():
+        channels = {
+            entry["channel"]: entry
+            for entry in read_json_results(drift_path)["photobleaching"]
+        }
+        for label, key in (
+            ("CL488", "CL488"),
+            ("CL640", "CL640"),
+            ("NucleoLive", "NucleoLive"),
+            ("SYTOX Green", "SYTOXGreen"),
+        ):
+            row = re.search(
+                rf"^\| {re.escape(label)} \| (rose|fell) ([\d.]+) SD \| "
+                rf"tp (\d+) \| ([\d.]+) \|",
+                readme,
+                re.MULTILINE,
+            )
+            assert row, (
+                f"the main README's drift table has no row for {label}"
+            )
+            entry = channels[key]
+            direction = "rose" if entry["change_in_sd"] > 0 else "fell"
+            assert row.group(1) == direction, (
+                f"the main README says {label} {row.group(1)}, but its "
+                f"change of {entry['change_in_sd']:+.3f} SD means it "
+                f"{direction}"
+            )
+            for name, stated, actual in (
+                ("drift", float(row.group(2)), abs(entry["change_in_sd"])),
+                (
+                    "onset timepoint",
+                    float(row.group(3)),
+                    float(entry["drift_onset_timepoint"]),
+                ),
+                ("R squared", float(row.group(4)), entry["r_squared"]),
+            ):
+                assert abs(stated - actual) < 0.006, (
+                    f"the main README gives {label} a {name} of {stated} "
+                    f"but the file gives {actual:.4f}"
+                )
+
+    sweep_path = (
+        repo_root()
+        / "4.predicting_cell_death_mode"
+        / "results"
+        / "specification_sweep.parquet"
+    )
+    if sweep_path.is_file():
+        sweep = read_results(sweep_path)
+        for label, class_set in (
+            ("all three", "all three"),
+            ("pyroptosis / apoptosis", "pyro vs apop"),
+            ("pyroptosis / control", "pyro vs control"),
+            ("apoptosis / control", "apop vs control"),
+        ):
+            rows = sweep[sweep["class_set"] == class_set]
+            hci = rows[rows["feature_set"] == "hci"].iloc[0]
+            sytox = rows[rows["feature_set"] == "single_marker"].iloc[0]
+            row = re.search(
+                rf"^\| \*{{0,2}}{re.escape(label)}\*{{0,2}} \| "
+                rf"\*{{0,2}}([+-][\d.]+)\*{{0,2}} \| "
+                rf"\*{{0,2}}([+-][\d.]+)\*{{0,2}} \| "
+                rf"\*{{0,2}}([+-][\d.]+)\*{{0,2}} \| "
+                rf"\*{{0,2}}(<?[\d.]+)\*{{0,2}} \|",
+                readme,
+                re.MULTILINE,
+            )
+            assert row, (
+                f"the main README's sweep table has no row for '{label}'"
+            )
+            stated_p = row.group(4)
+            actual_p = float(sytox["p_value"])
+            if stated_p.startswith("<"):
+                assert actual_p < float(stated_p[1:]), (
+                    f"'{label}' is given as p {stated_p} but the file "
+                    f"gives {actual_p:.6f}"
+                )
+            else:
+                assert abs(float(stated_p) - actual_p) < 0.002, (
+                    f"'{label}' is given as p {stated_p} but the file "
+                    f"gives {actual_p:.6f}"
+                )
+            for name, stated, actual in (
+                ("HCI gain", float(row.group(1)),
+                 float(hci["gain_above_floor"])),
+                ("SYTOX gain", float(row.group(2)),
+                 float(sytox["gain_above_floor"])),
+                ("difference", float(row.group(3)),
+                 float(sytox["hci_minus_sytox"])),
+            ):
+                assert abs(stated - actual) < 0.002, (
+                    f"'{label}' is given a {name} of {stated} but the "
+                    f"file gives {actual:.4f}"
+                )
