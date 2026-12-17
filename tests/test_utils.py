@@ -3704,3 +3704,116 @@ def test_the_intensity_tables_match_their_files():
                     f"the table headed {header!r} states a {name} of "
                     f"{stated} for '{label}' but {filename} gives {actual}"
                 )
+
+
+def test_every_timing_claim_converts_with_the_configured_interval():
+    """The hours table, checked against the repo's own conversion.
+
+    Nine rows, all uncovered before this. They are the table a reader uses
+    to turn every timepoint in the repo into real time, and the interval
+    behind them is the one thing upstream got wrong: its README said about
+    11 minutes over 20 hours, the acquisition protocol says 10 minutes over
+    288 frames, which is 48.
+
+    The conversion comes from config.hours, which reads
+    time.minutes_per_timepoint behind its confirmed flag. Writing 10/60
+    in here instead would make the test assume the number it exists to
+    check, and would pass happily if the config were changed underneath it.
+    """
+    import re
+
+    from utils.config import load_config, repo_root
+
+    config = load_config()
+    if config.minutes_per_timepoint is None:
+        pytest.skip("the imaging interval is not marked confirmed")
+
+    readme = (repo_root() / "README.md").read_text()
+    start = readme.find("| Claim | timepoints | hours |")
+    assert start != -1, (
+        "the main README no longer carries the timing conversion table"
+    )
+    section = readme[start : start + 700]
+
+    rows = re.findall(
+        r"^\| ([^|]+?) \| \*{0,2}(?:\d+-)?(\d+)\*{0,2} \| "
+        r"\*{0,2}([\d.]+)\*{0,2} \|",
+        section,
+        re.MULTILINE,
+    )
+    assert len(rows) >= 9, (
+        f"the timing table has {len(rows)} readable rows, expected at "
+        "least 9; the row format may have changed"
+    )
+    for claim, timepoints, stated_hours in rows:
+        expected = config.hours(int(timepoints))
+        assert expected is not None
+        assert abs(float(stated_hours) - expected) < 0.051, (
+            f"'{claim.strip()}' is given as {stated_hours} h for "
+            f"{timepoints} timepoints, but at "
+            f"{config.minutes_per_timepoint:g} minutes a timepoint that is "
+            f"{expected:.1f} h"
+        )
+
+
+def test_the_quoted_accuracy_milestones_match_the_curve():
+    """The timepoints in the timing table, not just their conversion.
+
+    The test above checks that each row's hours match its timepoints, which
+    is internal consistency: a row reading '60 | 10.0' would satisfy it
+    while being wrong about the data. These three rows are derivable from
+    the per-timepoint curve, so they are checked against it.
+
+    The threshold is the one the module reports at,
+    report_when_each_set_reaches(results, 0.8), and the lead is the
+    difference between the two milestones rather than a separate number.
+    """
+    import re
+
+    from utils.config import repo_root
+    from utils.results import read_results
+
+    path = (
+        repo_root()
+        / "4.predicting_cell_death_mode"
+        / "results"
+        / "death_mode_over_time.parquet"
+    )
+    if not path.is_file():
+        pytest.skip("module 4 has not been run")
+    frame = read_results(path)
+    readme = (repo_root() / "README.md").read_text()
+
+    milestones = {}
+    for feature_set, label in (("hci", "HCI"), ("single_marker", "SYTOX")):
+        curve = frame[frame["feature_set"] == feature_set].sort_values(
+            "Metadata_Time"
+        )
+        reached = curve[curve["balanced_accuracy"] >= 0.8]
+        assert not reached.empty, (
+            f"{label} never reaches 0.8 in the curve, but the README "
+            "quotes a timepoint where it does"
+        )
+        milestones[label] = int(reached["Metadata_Time"].iloc[0])
+
+    rows = (
+        (r"\| HCI first reaches 0\.8 accuracy \| (\d+) \|", "HCI", "HCI"),
+        (r"\| SYTOX first reaches 0\.8 \| (\d+) \|", "SYTOX", "SYTOX"),
+    )
+    for pattern, label, name in rows:
+        found = re.search(pattern, readme)
+        assert found, f"the timing table has no milestone row for {name}"
+        assert int(found.group(1)) == milestones[label], (
+            f"the table says {name} first reaches 0.8 at timepoint "
+            f"{found.group(1)}, but the curve gives {milestones[label]}"
+        )
+
+    lead = re.search(
+        r"\| \*\*HCI's lead over SYTOX\*\* \| \*\*(\d+)\*\* \|", readme
+    )
+    assert lead, "the timing table has no row for HCI's lead"
+    expected = milestones["SYTOX"] - milestones["HCI"]
+    assert int(lead.group(1)) == expected, (
+        f"the table gives HCI a lead of {lead.group(1)} timepoints, but "
+        f"the two milestones differ by {expected}"
+    )
