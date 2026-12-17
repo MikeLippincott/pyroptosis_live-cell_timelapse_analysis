@@ -536,6 +536,42 @@ roughly 0.05, not inflated by it. Every gain here was regenerated at 15
 shuffles rather than adjusted, so no figure in this README was ever
 corrected using the wrong mechanism.
 
+#### Which way does floor noise move the p-value?
+
+Having been wrong once about a direction, the next question was checked
+before it was asserted. The gain is accuracy minus floor, tested per
+timepoint with a paired Wilcoxon. Noise in the floor adds variance to each
+paired difference without moving its mean, so the reasoning says the test
+should get harder to pass, and the significant results already reported
+should be conservative.
+
+Measured on the pyroptosis-against-apoptosis comparison, 25 timepoints:
+
+| Shuffles | Mean gain | sd of gain | p |
+| --- | --- | --- | --- |
+| 3 | 0.067 | 0.092 | 0.0021 |
+| 5 | 0.099 | 0.098 | 0.0001 |
+| 10 | 0.108 | 0.097 | <0.0001 |
+| 15 | 0.092 | 0.080 | <0.0001 |
+| 30 | 0.088 | 0.073 | <0.0001 |
+
+The mean gain does not trend; it bounces between 0.067 and 0.108, which is
+what an unbiased noisy estimate looks like. The spread falls, but only
+from 0.092 to 0.073, because most of that variance is genuine
+timepoint-to-timepoint variation rather than floor noise. The p-value
+improves.
+
+**That is suggestive and it is not proof, because this is one run at each
+shuffle count.** A single draw per level is exactly the evidence that
+misled the bias claim above, and the same caution applies to reading this
+table: the direction is consistent with the reasoning, and establishing it
+would need the repeats that the bias measurement used.
+
+What can be said without over-reading: there is no mechanism by which
+floor noise would make the test anti-conservative, and nothing here
+suggests one. The significant results are not at risk from it. The claim
+that they actively understate their case is **not** established.
+
 The conclusions are unchanged. CL640 Intensity stays strongly positive and
 significant; SYTOX Intensity stays strongly negative and above its floor at
 none of the timepoints.
