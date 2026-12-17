@@ -4731,3 +4731,99 @@ def test_the_prose_restatements_match_their_sources():
             f"the sentence gives the three-shuffle spread as "
             f"{sentence.group(1)} but the file gives {spread:.4f}"
         )
+
+
+def test_the_hci_earlier_adjudication_matches_its_files():
+    """The table that decides whether 'HCI detects earlier' survives.
+
+    Three rows across two modules, all uncovered, and they are the basis
+    for the README's conclusion that detecting earlier is unresolved while
+    being more specific is supported. Module 2 says yes on mAP; module 3
+    says no on per-well onset under both metrics, which is why the claim
+    is not made.
+
+    The verdict word is checked against its own p-value, because the word
+    is the finding. A row reading 'yes' beside p = 0.22 would be the
+    conclusion this repository exists to avoid, and no numeric check would
+    catch it.
+    """
+    import re
+
+    from scipy.stats import wilcoxon
+
+    from utils.config import repo_root
+    from utils.results import read_results
+
+    root = repo_root()
+    readme = (root / "README.md").read_text()
+    start = readme.find("| Measure | HCI earlier? |")
+    assert start != -1, (
+        "the main README no longer carries the HCI-earlier adjudication"
+    )
+    section = readme[start : start + 420]
+
+    advantage_path = root / "2.EDA" / "results" / "hci_advantage.parquet"
+    if advantage_path.is_file():
+        advantage = read_results(advantage_path).set_index("comparison")
+        row = re.search(
+            r"^\| Module 2, mAP curves \| (\w+), \+([\d.]+) early, "
+            r"p = ([\d.]+) \|",
+            section,
+            re.MULTILINE,
+        )
+        assert row, "the adjudication has no module 2 row"
+        # The row quotes the per-treatment comparison, 12 treatment means
+        # rather than 156 well-timepoint pairs, which is the conservative
+        # unit the rest of the README uses for this claim.
+        per_treatment = advantage.loc["per-treatment means"]
+        for name, stated, actual in (
+            ("advantage", float(row.group(2)),
+             float(per_treatment["mean_advantage"])),
+            ("p value", float(row.group(3)),
+             float(per_treatment["p_value"])),
+        ):
+            assert abs(stated - actual) < 0.0006, (
+                f"the adjudication gives module 2 an {name} of {stated} "
+                f"but hci_advantage.parquet gives {actual:.4f}"
+            )
+        verdict = row.group(1)
+        expected = "yes" if float(per_treatment["p_value"]) < 0.05 else "no"
+        assert verdict == expected, (
+            f"the adjudication answers '{verdict}' for module 2 at "
+            f"p = {per_treatment['p_value']:.4f}, which reads as "
+            f"'{expected}'"
+        )
+
+    for filename, label in (
+        ("onset_timing_euclidean.parquet", "Euclidean"),
+        ("onset_timing.parquet", "cosine"),
+    ):
+        path = root / "3.compare_sytox_to_CL" / "results" / filename
+        if not path.is_file():
+            continue
+        leads = read_results(path)["lead"].dropna()
+        assert not leads.empty, f"{filename} holds no per-well leads"
+        p_value = float(wilcoxon(leads, alternative="greater").pvalue)
+        median = float(leads.median())
+
+        row = re.search(
+            rf"^\| Module 3, per-well onset, {label} \| (\w+), median lead "
+            rf"([\d.-]+), p = ([\d.]+) \|",
+            section,
+            re.MULTILINE,
+        )
+        assert row, f"the adjudication has no module 3 {label} row"
+        assert abs(float(row.group(2)) - median) < 0.51, (
+            f"the adjudication gives the {label} median lead as "
+            f"{row.group(2)} but the file gives {median:.1f}"
+        )
+        assert abs(float(row.group(3)) - p_value) < 0.006, (
+            f"the adjudication gives the {label} p-value as "
+            f"{row.group(3)} but the file gives {p_value:.4f}"
+        )
+        verdict = row.group(1)
+        expected = "yes" if p_value < 0.05 else "no"
+        assert verdict == expected, (
+            f"the adjudication answers '{verdict}' for module 3 {label} at "
+            f"p = {p_value:.4f}, which reads as '{expected}'"
+        )
