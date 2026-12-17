@@ -4827,3 +4827,154 @@ def test_the_hci_earlier_adjudication_matches_its_files():
             f"the adjudication answers '{verdict}' for module 3 {label} at "
             f"p = {p_value:.4f}, which reads as '{expected}'"
         )
+
+
+def _display_tolerance(literal):
+    """Half a display unit at the precision the literal is written in.
+
+    Neither a fixed absolute nor a relative tolerance works across this
+    repository's numbers. An absolute 0.006 cannot see 3.6e-05 move to
+    3.6e-04, a whole order of magnitude, and a 5% relative tolerance
+    rejects 0.006 as a rendering of 0.005696, which is simply correct to
+    three decimals. Both of those were live in this file at different
+    points today.
+
+    What a written number actually claims is its own precision: 0.006 says
+    the value lies within 0.0005 of it, and 3.6e-05 says within 0.05e-05.
+    So the tolerance comes from the string rather than from a constant.
+    """
+    text = literal.strip().lstrip("+")
+    mantissa, _, exponent = text.lower().partition("e")
+    decimals = len(mantissa.partition(".")[2])
+    unit = 0.5 * 10**-decimals
+    if exponent:
+        unit *= 10 ** int(exponent)
+    return unit + 1e-15
+
+
+def test_the_two_window_tables_match_their_files():
+    """Early against late, in both modules, including the odd late row.
+
+    Module 2's table reports the mAP advantage per window with two
+    p-values, per pair and per treatment, and module 4's reports the
+    balanced-accuracy advantage with the share of timepoints HCI wins.
+
+    Module 4's late row is the one to keep honest: HCI wins only 39% of
+    late timepoints yet the one-sided test reads p = 0.037, because the
+    few timepoints it wins it wins by more. A share and a p-value that
+    point opposite ways look like a typo to anyone tidying, so both are
+    pinned to the same file rather than to each other.
+    """
+    import re
+
+    from scipy.stats import wilcoxon
+
+    from utils.config import repo_root
+    from utils.results import read_results
+
+    root = repo_root()
+    readme = (root / "README.md").read_text()
+
+    advantage_path = root / "2.EDA" / "results" / "hci_advantage.parquet"
+    if advantage_path.is_file():
+        advantage = read_results(advantage_path).set_index("comparison")
+        start = readme.find(
+            "| Window | Mean advantage | p per pair | p per treatment (n=12) |"
+        )
+        assert start != -1, (
+            "the main README no longer carries module 2's window table"
+        )
+        section = readme[start : start + 300]
+        for label, key, has_treatment in (
+            ("early, tp < 100", "early (<100)", True),
+            ("late, tp >= 100", "late (>=100)", False),
+        ):
+            row = re.search(
+                rf"^\| {re.escape(label)} \| \+([\d.]+) \| ([\d.e-]+) \| "
+                rf"([\d.-]+) \|",
+                section,
+                re.MULTILINE,
+            )
+            assert row, f"module 2's window table has no '{label}' row"
+            entry = advantage.loc[key]
+            # An absolute tolerance is useless on 3.6e-05: moving it to
+            # 3.6e-04, an order of magnitude, stays well inside 0.006 and
+            # the first version of this test passed it. Small values are
+            # compared relatively, so the digits have to match whatever the
+            # exponent is.
+            for name, literal, actual in (
+                ("advantage", row.group(1),
+                 float(entry["mean_advantage"])),
+                ("p per pair", row.group(2),
+                 float(entry["p_value"])),
+            ):
+                stated = float(literal)
+                assert abs(stated - actual) <= _display_tolerance(
+                    literal
+                ), (
+                    f"module 2's window table gives '{label}' an {name} of "
+                    f"{stated} but the file gives {actual:.6g}"
+                )
+            if has_treatment:
+                per_treatment = advantage.loc["per-treatment means"]
+                assert abs(
+                    float(row.group(3)) - float(per_treatment["p_value"])
+                ) < 0.0006, (
+                    f"module 2's window table gives '{label}' a "
+                    f"per-treatment p of {row.group(3)} but the file gives "
+                    f"{per_treatment['p_value']:.4f}"
+                )
+            else:
+                assert row.group(3) == "-", (
+                    "the late row quotes a per-treatment p of "
+                    f"{row.group(3)}, but the late window has no "
+                    "per-treatment comparison in the file"
+                )
+
+    curve_path = (
+        root
+        / "4.predicting_cell_death_mode"
+        / "results"
+        / "death_mode_over_time.parquet"
+    )
+    if curve_path.is_file():
+        curve = read_results(curve_path)
+        wide = curve.pivot_table(
+            index="Metadata_Time",
+            columns="feature_set",
+            values="balanced_accuracy",
+        ).dropna(subset=["hci", "single_marker"])
+        start = readme.find("| Window | Mean advantage | HCI wins | p |")
+        assert start != -1, (
+            "the main README no longer carries module 4's window table"
+        )
+        section = readme[start : start + 300]
+        for label, subset in (
+            ("early, tp < 100", wide[wide.index < 100]),
+            ("late, tp >= 100", wide[wide.index >= 100]),
+        ):
+            difference = subset["hci"] - subset["single_marker"]
+            assert not difference.empty, f"no {label} timepoints in the curve"
+            row = re.search(
+                rf"^\| {re.escape(label)} \| \+([\d.]+) \| (\d+)% \| "
+                rf"([\d.]+) \|",
+                section,
+                re.MULTILINE,
+            )
+            assert row, f"module 4's window table has no '{label}' row"
+            for name, stated, actual, tolerance in (
+                ("advantage", float(row.group(1)),
+                 float(difference.mean()), 0.0006),
+                ("win share", float(row.group(2)) / 100,
+                 float((difference > 0).mean()), 0.01),
+                (
+                    "p value",
+                    float(row.group(3)),
+                    float(wilcoxon(difference, alternative="greater").pvalue),
+                    0.0006,
+                ),
+            ):
+                assert abs(stated - actual) < tolerance, (
+                    f"module 4's window table gives '{label}' a {name} of "
+                    f"{stated} but the file gives {actual:.5f}"
+                )
