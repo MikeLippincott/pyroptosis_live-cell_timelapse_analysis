@@ -735,6 +735,24 @@ train/test split can break it: the first-pass split is stratified 3/4/4
 train and 1/2/2 test, and its test pyroptosis wells are still column 3.
 Resplitting cannot help, and neither can a better-chosen seed.
 
+**The test set is thin enough to be decorative, and control thinnest of
+all.** One control well means well-level control recall can only be 0% or
+100%, with nothing in between, so balanced accuracy over the five test
+wells takes very few distinct values. This is why every headline number in
+this repository comes from leave-one-well-out cross-validation over the
+training wells rather than from that test set.
+
+It follows from the rule rather than from bad luck: `make_split.py` holds
+back one well per labelled *treatment*, control is one treatment (DMSO)
+while apoptosis and pyroptosis are two each. DMSO also has a fourth well
+that the uniform rule never uses. By the flag's own stated criterion, that
+one well per treatment "is the largest value that still leaves 2 wells to
+train on", control could give up two test wells and still leave two to
+train on, which is what every other treatment already does. That would
+remove the coin flip at the cost of halving control's training wells.
+Both readings are defensible and the choice is the user's, so the split is
+unchanged pending that decision.
+
 **This is the single most important reason the headline statistic is a gain
 above a grouping floor and not an accuracy.** The block shuffle moves
 labels between treatments with replicate blocks intact, so when the blocks

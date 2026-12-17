@@ -4362,3 +4362,60 @@ def test_the_plate_design_table_agrees_with_the_split():
         f"  only in the table: {sorted(labelled - trained_on)}\n"
         f"  only in the split: {sorted(trained_on - labelled)}"
     )
+
+
+def test_the_stated_split_shape_matches_the_split_file():
+    """'stratified 3/4/4 train and 1/2/2 test', against the file.
+
+    A number in prose rather than in a table, which matters because the
+    cell sweep only perturbs table rows: every figure written into a
+    sentence is unchecked unless something like this pins it. This one
+    describes the split the whole repository trains on.
+
+    Control first in both triples, matching the class order of the table
+    the sentence follows.
+    """
+    import json
+    import re
+
+    from utils.config import repo_root
+
+    readme = (repo_root() / "README.md").read_text()
+    split = json.loads(
+        (repo_root() / "config" / "well_split.json").read_text()
+    )
+    stated = re.search(
+        r"stratified (\d+)/(\d+)/(\d+)\s+train and (\d+)/(\d+)/(\d+) test",
+        readme,
+    )
+    assert stated, (
+        "the main README no longer states the split's shape as "
+        "'stratified a/b/c train and d/e/f test'"
+    )
+
+    counts = {}
+    for name in ("train", "test"):
+        wells = set(split[name])
+        control = {w for w in wells if w in {"B2", "F4", "M3", "M4"}}
+        apoptosis = {w for w in wells if w[1:] == "2"} - control
+        pyroptosis = {w for w in wells if w[1:] == "3"} - control
+        counts[name] = (len(control), len(apoptosis), len(pyroptosis))
+        assert len(control) + len(apoptosis) + len(pyroptosis) == len(
+            wells
+        ), (
+            f"the {name} wells include one this test cannot classify: "
+            f"{sorted(wells - control - apoptosis - pyroptosis)}"
+        )
+
+    for name, offset in (("train", 1), ("test", 4)):
+        said = tuple(int(stated.group(offset + i)) for i in range(3))
+        assert said == counts[name], (
+            f"the README says the {name} wells are {'/'.join(map(str, said))} "
+            f"control/apoptosis/pyroptosis, but well_split.json gives "
+            f"{'/'.join(map(str, counts[name]))}"
+        )
+
+    assert counts["test"][0] == 1, (
+        "the README's paragraph about a single control test well is no "
+        f"longer true: the split has {counts['test'][0]}"
+    )
