@@ -37,7 +37,7 @@ from sklearn.model_selection import LeaveOneGroupOut
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from utils.results import describe_path, write_json_results  # noqa: E402
+from utils.results import describe_path, resolve_output, write_json_results  # noqa: E402
 from utils.config import load_config, repo_root  # noqa: E402
 from utils.models import build_model  # noqa: E402
 from utils.data_loading import (  # noqa: E402
@@ -305,6 +305,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse the command line arguments."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
+        "--output",
+        default=None,
+        help=(
+            "Where to write the results. Use it to keep an exploratory "
+            "run from overwriting the published file. Default is the "
+            "canonical path."
+        ),
+    )
+    parser.add_argument(
         "--profile",
         default="normalized",
         choices=["normalized", "feature_selected"],
@@ -554,11 +563,18 @@ def main(argv: list[str] | None = None) -> int:
             "held_out_stability": (
                 stability.round(4).to_dict() if not stability.empty else {}
             ),
+            # The train/test split's own score. It was computed, printed,
+            # and discarded, so module 4's README quoted "5 of 5" and
+            # "0.917 per row" with no file behind them. Keeping it is what
+            # lets those numbers be checked against their source.
+            "test_wells": test_scored,
         }
 
     results_dir = repo_root() / "4.predicting_cell_death_mode" / "results"
     results_dir.mkdir(parents=True, exist_ok=True)
-    out_path = results_dir / "death_mode_results.json"
+    out_path = resolve_output(
+        args.output, results_dir / "death_mode_results.json"
+    )
     # Stamped like every parquet here: this file carries the module's
     # headline accuracies and used to record nothing about the window it
     # ran under, so nothing could tell a current result from a stale one.

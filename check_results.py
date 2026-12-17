@@ -188,7 +188,18 @@ def describe_json(path: Path, wanted: tuple[int, int]) -> tuple[str, list[str]]:
     except (OSError, ValueError):
         return ("stale" if problems else "ok"), problems
 
-    repeats = (payload.get("_meta", {}).get("settings") or {}).get("null_repeats")
+    settings = payload.get("_meta", {}).get("settings") or {}
+
+    # The same smoke-run guard the parquet files get. A coarse time step
+    # here is exactly as unpublishable as it is there, and leaving it out
+    # meant a step-48 run of the module's headline passed as an aside.
+    step = settings.get("time_step")
+    if isinstance(step, int) and step > SMOKE_TIME_STEP:
+        problems.append(
+            f"time_step={step} is a smoke run, too coarse to publish"
+        )
+
+    repeats = settings.get("null_repeats")
     if isinstance(repeats, int) and repeats > 0:
         floor = 1.0 / (repeats + 1)
         at_floor = [
