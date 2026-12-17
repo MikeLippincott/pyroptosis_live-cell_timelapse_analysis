@@ -4536,3 +4536,129 @@ def test_the_quiet_against_active_separation_is_reproducible():
             f"quiet-against-active separation, but the file gives "
             f"{actual:.4f}"
         )
+
+
+def test_the_prose_restatements_match_their_sources():
+    """Numbers repeated in sentences beside the tables that pin them.
+
+    The prose sweep found 181 of 182 prose numbers unchecked, and the
+    largest group was this: a figure whose table is watertight, restated in
+    a sentence that nothing watches. It is the quoted-twice problem in a
+    second format, so the sentence is checked against the same source its
+    table uses, not against the table.
+
+    Every pattern here uses \\s+ between words. These sentences wrap, and a
+    literal space in a regex that spans a line break silently never
+    matches: an assertion of mine died that way earlier, and passed for as
+    long as it was dead.
+    """
+    import re
+
+    from utils.config import load_config, repo_root
+    from utils.results import read_results
+
+    config = load_config()
+    root = repo_root()
+    readme = (root / "README.md").read_text()
+    module4 = (root / "4.predicting_cell_death_mode" / "README.md").read_text()
+
+    curve_path = (
+        root
+        / "4.predicting_cell_death_mode"
+        / "results"
+        / "death_mode_over_time.parquet"
+    )
+    if curve_path.is_file() and config.minutes_per_timepoint is not None:
+        curve = read_results(curve_path)
+        milestones = {}
+        for feature_set in ("hci", "single_marker"):
+            rows = curve[curve["feature_set"] == feature_set].sort_values(
+                "Metadata_Time"
+            )
+            reached = rows[rows["balanced_accuracy"] >= 0.8]
+            assert not reached.empty, f"{feature_set} never reaches 0.8"
+            milestones[feature_set] = int(reached["Metadata_Time"].iloc[0])
+
+        headline = re.search(
+            r"HCI\s+reaches\s+a\s+balanced\s+accuracy\s+of\s+([\d.]+)\s+at\s+"
+            r"([\d.]+)\s+hours\s+and\s+SYTOX\s+at\s+([\d.]+)\s+hours,\s+a\s+"
+            r"lead\s+of\s+([\d.]+)\s+hours",
+            module4,
+        )
+        assert headline, (
+            "module 4's README no longer opens with the hours-to-0.8 "
+            "sentence, or its wording changed"
+        )
+        assert abs(float(headline.group(1)) - 0.8) < 1e-9, (
+            f"the sentence quotes a threshold of {headline.group(1)}, but "
+            "the module reports when each set reaches 0.8"
+        )
+        for name, stated, timepoints in (
+            ("HCI", float(headline.group(2)), milestones["hci"]),
+            ("SYTOX", float(headline.group(3)), milestones["single_marker"]),
+            (
+                "the lead",
+                float(headline.group(4)),
+                milestones["single_marker"] - milestones["hci"],
+            ),
+        ):
+            expected = config.hours(timepoints)
+            assert abs(stated - expected) < 0.051, (
+                f"module 4's opening sentence gives {name} as {stated} "
+                f"hours, but {timepoints} timepoints is {expected:.1f} h"
+            )
+
+    position_path = (
+        root
+        / "4.predicting_cell_death_mode"
+        / "results"
+        / "plate_position.parquet"
+    )
+    if position_path.is_file():
+        position = read_results(position_path)
+        # The column is 'check', not 'feature_set': this file records named
+        # checks (position_only, block_shuffle_hci, ...) rather than feature
+        # sets, which the other module 4 files do use.
+        hci = position[position["check"] == "block_shuffle_hci"].iloc[0]
+        quoted = re.search(
+            r"real\s+labels\s+add\s+\*\*\+([\d.]+)\*\*\s+on\s+top\s+of\s+"
+            r"that\.\s+Quote\s+the\s+\+([\d.]+),\s+not\s+the\s+([\d.]+),",
+            readme,
+        )
+        assert quoted, (
+            "the main README no longer carries the 'quote the gain, not "
+            "the accuracy' sentence, or its wording changed"
+        )
+        assert quoted.group(1) == quoted.group(2), (
+            f"the sentence states a gain of +{quoted.group(1)} and then "
+            f"tells the reader to quote +{quoted.group(2)}"
+        )
+        for name, stated, actual in (
+            ("gain", float(quoted.group(1)),
+             float(hci["gain_above_floor"])),
+            ("accuracy", float(quoted.group(3)), float(hci["accuracy"])),
+        ):
+            assert abs(stated - actual) < 0.002, (
+                f"the sentence gives a plate-position {name} of {stated} "
+                f"but the file gives {actual:.4f}"
+            )
+
+    noise_path = (
+        root / "4.predicting_cell_death_mode" / "results" / "floor_noise.parquet"
+    )
+    if noise_path.is_file():
+        noise = read_results(noise_path)
+        spread = float(noise.loc[noise["n_shuffles"] == 3, "floor"].std())
+        sentence = re.search(
+            r"At\s+3\s+block\s+shuffles\s+the\s+floor\s+estimate\s+has\s+a\s+"
+            r"standard\s+deviation\s+of\s+([\d.]+)",
+            readme,
+        )
+        assert sentence, (
+            "the main README no longer states the three-shuffle floor's "
+            "standard deviation, or its wording changed"
+        )
+        assert abs(float(sentence.group(1)) - spread) < 0.0006, (
+            f"the sentence gives the three-shuffle spread as "
+            f"{sentence.group(1)} but the file gives {spread:.4f}"
+        )
