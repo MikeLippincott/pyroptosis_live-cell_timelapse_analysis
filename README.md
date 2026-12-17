@@ -28,6 +28,25 @@ We hypothesize that the HCI stains detect biological signal **before** SYTOX upt
 
 The full plan and the open questions are in [ANALYSIS_PLAN.md](ANALYSIS_PLAN.md).
 
+## The headline, at the confidence the data supports
+
+**Before cells visibly rupture, HCI carries death-mode information and SYTOX
+carries none.** SYTOX is not merely worse early: it scores BELOW the accuracy
+reachable from replicate grouping alone, so its early numbers contain no
+information about which death mode a well is in.
+
+The claim survives every control built for it: per-well splits, a shuffled
+null, per-timepoint scoring to defeat saturation, a per-feature-set grouping
+floor for the plate-position confound, and a re-run inside module 1's clean
+window. On the held-out compounds, HCI calls UM5856 pyroptotic in 100% of
+refits while the SYTOX call contradicting it holds in 56%.
+
+What is NOT established: that HCI detects death earlier. Both readouts notice
+that something happened at about the same time (module 3). The difference is
+in saying what happened, not when.
+
+Reproduce it all with `bash run_all.sh`, then `python check_results.py`.
+
 ## Results so far
 
 All results are preliminary. The analysis window is still the full timelapse,
@@ -49,7 +68,7 @@ nigericin + LPS well, so the live/dead label stops separating late in the run.
 The control cell count rises 75% over the same period, so crowding is a third
 confound alongside photobleaching and phototoxicity.
 
-### Module 2: HCI detects the response earlier than SYTOX
+### Module 2: HCI profiles are more reproducible early, uncontrolled
 
 mAP (mean average precision) measures how reproducibly a treatment's profile
 matches its own replicate wells. Paired one-sided Wilcoxon of
@@ -60,8 +79,21 @@ mAP(HCI) - mAP(SYTOX), treated conditions only:
 | early, tp < 100 | +0.086 | 3.6e-05 | 0.032 |
 | late, tp >= 100 | +0.006 | 0.42 | - |
 
-HCI reaches mAP 0.5 at timepoint 25; SYTOX at timepoint 57. The advantage
-fades once cells are visibly dead, which is what the hypothesis predicts.
+Two things this does NOT establish, both of which an earlier version of this
+README claimed:
+
+* **It is not a lead time.** "HCI reaches mAP 0.5 at timepoint 25, SYTOX at
+  57" is a threshold crossing on a curve averaged over treatments, not a
+  per-well measurement of when anything was detected. Module 3 measures the
+  per-well version and finds no difference.
+* **It is not controlled for plate position.** mAP rewards a well for
+  resembling its replicates, and replicates are neighbours on this plate.
+  Module 4 showed the two feature sets do not share a grouping floor, so the
+  worry is concrete. `test_position_encoding.py` tries to settle it and
+  cannot: 4 control wells cannot identify a 1,348-feature regression.
+
+Module 4 asks the same question with a control module 2 lacks, and that is
+where the claim rests.
 
 ### Module 3: the same claim, measured per well, does NOT hold
 
