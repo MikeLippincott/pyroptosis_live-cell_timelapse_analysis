@@ -909,3 +909,178 @@ def test_settings_of_an_unstamped_file_is_empty(tmp_path):
     path = tmp_path / "old.parquet"
     pd.DataFrame({"score": [0.9]}).to_parquet(path, index=False)
     assert settings_of(pd.read_parquet(path)) == {}
+
+
+# -- module 4: held-out calls and their stability ------------------------
+
+
+
+def _three_class_frame(n_wells_per_class=3, n_times=4, seed=0):
+    """Build a frame where two features separate three classes cleanly."""
+    import numpy as np
+
+    rng = np.random.default_rng(seed)
+    centres = {"control": (0.0, 0.0), "apoptosis": (5.0, 0.0), "pyroptosis": (0.0, 5.0)}
+    rows = []
+    well_id = 0
+    for label, (cx, cy) in centres.items():
+        for _ in range(n_wells_per_class):
+            well_id += 1
+            well = f"W{well_id}"
+            for t in range(1, n_times + 1):
+                rows.append(
+                    {
+                        "Metadata_Well": well,
+                        "Metadata_Time": t,
+                        "Metadata_treatment": f"drug_{label}",
+                        "Metadata_death_mode": label,
+                        "f1": cx + rng.normal(0, 0.1),
+                        "f2": cy + rng.normal(0, 0.1),
+                    }
+                )
+    return pd.DataFrame(rows)
+
+
+def test_a_separable_held_out_call_is_fully_stable():
+    """A compound sitting on a class centre must not flip when a well drops."""
+    module = _death_mode_module()
+    labelled = _three_class_frame()
+
+    # A held-out compound placed exactly on the pyroptosis centre.
+    held_out = pd.DataFrame(
+        {
+            "Metadata_Well": ["H1"] * 4,
+            "Metadata_Time": range(1, 5),
+            "Metadata_treatment": ["mystery"] * 4,
+            "f1": [0.0, 0.05, -0.05, 0.0],
+            "f2": [5.0, 4.95, 5.05, 5.0],
+        }
+    )
+
+    stability = module.held_out_stability(
+        labelled, held_out, ["f1", "f2"], "Metadata_death_mode", seed=0
+    )
+    assert stability.loc["mystery", "call"] == "pyroptosis"
+    assert stability.loc["mystery", "agreement"] == pytest.approx(1.0)
+
+
+def test_an_ambiguous_held_out_call_is_reported_as_less_stable():
+    """A compound between two classes must not be reported as a firm call."""
+    module = _death_mode_module()
+    labelled = _three_class_frame()
+
+    # Equidistant from apoptosis (5,0) and pyroptosis (0,5).
+    held_out = pd.DataFrame(
+        {
+            "Metadata_Well": ["H1"] * 4,
+            "Metadata_Time": range(1, 5),
+            "Metadata_treatment": ["ambiguous"] * 4,
+            "f1": [2.5, 2.5, 2.5, 2.5],
+            "f2": [2.5, 2.5, 2.5, 2.5],
+        }
+    )
+
+    stability = module.held_out_stability(
+        labelled, held_out, ["f1", "f2"], "Metadata_death_mode", seed=0
+    )
+    row = stability.loc["ambiguous"]
+    # The probability it assigns its own top class must stay modest, rather
+    # than the near-certainty a separable compound earns.
+    assert row["p_max"] < 0.9
+
+
+def test_stability_refits_once_per_training_well():
+    module = _death_mode_module()
+    labelled = _three_class_frame(n_wells_per_class=3)
+    held_out = pd.DataFrame(
+        {
+            "Metadata_Well": ["H1"],
+            "Metadata_Time": [1],
+            "Metadata_treatment": ["mystery"],
+            "f1": [0.0],
+            "f2": [5.0],
+        }
+    )
+    stability = module.held_out_stability(
+        labelled, held_out, ["f1", "f2"], "Metadata_death_mode", seed=0
+    )
+    # 9 training wells, and dropping any one still leaves all three classes.
+    assert stability.loc["mystery", "n_fits"] == 9
+
+
+def test_stability_skips_a_fold_that_would_lose_a_class():
+    """Dropping the only well of a class makes a fold incomparable."""
+    module = _death_mode_module()
+    labelled = _three_class_frame(n_wells_per_class=3)
+    # Reduce control to a single well.
+    controls = labelled.loc[labelled["Metadata_death_mode"] == "control"]
+    keep = controls["Metadata_Well"].unique()[0]
+    labelled = labelled.loc[
+        (labelled["Metadata_death_mode"] != "control")
+        | (labelled["Metadata_Well"] == keep)
+    ]
+    held_out = pd.DataFrame(
+        {
+            "Metadata_Well": ["H1"],
+            "Metadata_Time": [1],
+            "Metadata_treatment": ["mystery"],
+            "f1": [0.0],
+            "f2": [5.0],
+        }
+    )
+    stability = module.held_out_stability(
+        labelled, held_out, ["f1", "f2"], "Metadata_death_mode", seed=0
+    )
+    # 7 wells, but the fold dropping the lone control well is skipped.
+    assert stability.loc["mystery", "n_fits"] == 6
+
+
+def test_held_out_evaluation_needs_both_sides_of_the_split():
+    module = _death_mode_module()
+    labelled = _three_class_frame()
+    labelled["Metadata_split"] = "train"
+    assert (
+        module.evaluate_on_test_wells(labelled, ["f1", "f2"], seed=0) is None
+    )
+
+
+def test_held_out_evaluation_scores_only_the_test_wells():
+    module = _death_mode_module()
+    labelled = _three_class_frame()
+    wells = sorted(labelled["Metadata_Well"].unique())
+    # One well of each class into test, so the scoring is balanced.
+    test_wells = {wells[0], wells[3], wells[6]}
+    labelled["Metadata_split"] = [
+        "test" if w in test_wells else "train"
+        for w in labelled["Metadata_Well"]
+    ]
+
+    scored = module.evaluate_on_test_wells(labelled, ["f1", "f2"], seed=0)
+    assert scored["test_wells"] == 3
+    assert scored["train_wells"] == 6
+    assert set(scored["per_well"]) == test_wells
+    # The classes are cleanly separable, so every test well must be right.
+    assert scored["well_accuracy"] == pytest.approx(1.0)
+
+
+def test_no_two_test_helpers_share_a_name():
+    """A redefined helper silently changes what earlier tests assert.
+
+    This happened: a second _labelled_frame shadowed the first, and two
+    passing tests began exercising the wrong fixture while still looking
+    like they tested their own.
+    """
+    import ast
+    import collections
+    from pathlib import Path
+
+    source = Path(__file__).read_text()
+    names = [
+        node.name
+        for node in ast.parse(source).body
+        if isinstance(node, ast.FunctionDef)
+    ]
+    duplicates = [
+        name for name, count in collections.Counter(names).items() if count > 1
+    ]
+    assert duplicates == [], f"redefined in this file: {duplicates}"
