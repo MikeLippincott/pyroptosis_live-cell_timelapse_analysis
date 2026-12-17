@@ -2737,3 +2737,72 @@ def test_the_held_out_table_matches_the_stored_numbers():
             f"death_mode_results.json stores "
             f"{stored['row_accuracy']:.3f}. The table drifted from the file"
         )
+
+
+def test_module_1_photobleaching_table_matches_its_file():
+    """The table that justifies the proposed window was unpinned.
+
+    Module 1's per-channel drift table is what the 1-69 window proposal
+    rests on, and it is the evidence for the open question of whether to
+    apply that cut at all. It matched its file when checked by hand; this
+    is what keeps it matching.
+
+    Hours are checked too, because they are a conversion the README does
+    by hand at 10 minutes a timepoint and nothing else verifies.
+    """
+    import re
+
+    from utils.config import repo_root
+    from utils.results import read_json_results
+
+    path = (
+        repo_root()
+        / "1.assess_photobleaching_and_clean"
+        / "results"
+        / "photobleaching_summary.json"
+    )
+    if not path.is_file():
+        pytest.skip("module 1 has not been run")
+    rows = read_json_results(path)["photobleaching"]
+    readme = (
+        repo_root() / "1.assess_photobleaching_and_clean" / "README.md"
+    ).read_text()
+
+    labels = {"SYTOXGreen": "SYTOX Green"}
+    for row in rows:
+        label = labels.get(row["channel"], row["channel"])
+        line = next(
+            (
+                text
+                for text in readme.splitlines()
+                if text.strip().startswith(f"| {label} |")
+            ),
+            None,
+        )
+        assert line is not None, (
+            f"module 1's README has no row for {label}, so its drift "
+            "figures are quoted nowhere"
+        )
+        numbers = [float(n) for n in re.findall(r"[0-9]+\.?[0-9]*", line)]
+        onset = row["drift_onset_timepoint"]
+
+        assert any(
+            abs(n - abs(row["change_in_sd"])) < 0.01 for n in numbers
+        ), (
+            f"{label}: the README row quotes no value matching "
+            f"{abs(row['change_in_sd']):.2f} SD of change"
+        )
+        assert any(abs(n - onset) < 0.5 for n in numbers), (
+            f"{label}: the README row does not quote the onset timepoint "
+            f"{onset}"
+        )
+        assert any(abs(n - row["r_squared"]) < 0.01 for n in numbers), (
+            f"{label}: the README row does not quote the r-squared "
+            f"{row['r_squared']:.2f}"
+        )
+        # 10 minutes a timepoint, from the imaging protocol.
+        assert any(abs(n - onset * 10 / 60) < 0.1 for n in numbers), (
+            f"{label}: the README row quotes no hour figure matching "
+            f"timepoint {onset} at 10 minutes a frame "
+            f"({onset * 10 / 60:.1f} h)"
+        )
