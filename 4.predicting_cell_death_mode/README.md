@@ -115,6 +115,14 @@ evidence for the hypothesis. The per-timepoint early-window result is the
 measure that discriminates. When the split is revised, the fix is more test
 wells, or scoring the test wells per timepoint rather than pooled.
 
+## Per-class recall shows the confound directly
+
+Run `python scripts/per_class_recall.py`. Mean recall to timepoint 40:
+apoptosis 0.917, pyroptosis 0.833, control 0.375. The two blocked classes
+are classified almost perfectly at timepoint 1, before any drug could act,
+while the scattered control class fails. Position, not biology. See the
+root README.
+
 ## The caution that matters most
 
 The absolute accuracies are inflated by the plate layout, and the inflation

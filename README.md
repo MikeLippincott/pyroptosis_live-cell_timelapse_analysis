@@ -237,6 +237,31 @@ Features per channel (feature-selected file):
 | Rows are well × FOV × timepoint, not well × timepoint. | "Well level" needs one more aggregation over FOVs, or FOV is kept as a technical replicate. | Open: see ANALYSIS_PLAN.md, Q-G3. |
 | Feature selection was done on all channels together. | Channel-specific feature sets (HCI-only, SYTOX-only) are subsets of a selection that saw both. This can bias the HCI vs SYTOX comparison. | Open: see ANALYSIS_PLAN.md, Q4.4. |
 
+## The plate confound, seen directly
+
+`4.predicting_cell_death_mode/scripts/per_class_recall.py` splits the
+headline balanced accuracy into its three classes. The average hides this:
+
+| Class | Mean recall to tp 40 | Wells |
+| --- | --- | --- |
+| apoptosis | 0.917 | two adjacent blocks |
+| pyroptosis | 0.833 | two adjacent blocks |
+| **control** | **0.375** | **B2, F4, M3, M4, scattered** |
+
+At timepoint 1, before any drug could have acted, HCI already classifies the
+dying treatments at 83 to 100 percent. There is no biological signal to find
+that early, so that is not detection: it is the model recognizing which
+wells are which, which on this plate is the same as recognizing where they
+sit.
+
+The one class that fails is the control, and DMSO is the one condition whose
+wells are scattered rather than blocked. Plate position cannot identify it,
+so it does not get the free accuracy the others do.
+
+That is the confound visible directly rather than inferred, and it is why
+the headline number is the GAIN above each feature set's own grouping floor
+rather than the raw accuracy. The gain is correctly near zero at timepoint 1.
+
 ## A limit of this plate's design
 
 Each treatment's replicate wells are adjacent: staurosporine is I2, J2, K2;
