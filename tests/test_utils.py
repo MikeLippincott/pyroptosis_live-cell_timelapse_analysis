@@ -1084,3 +1084,56 @@ def test_no_two_test_helpers_share_a_name():
         name for name, count in collections.Counter(names).items() if count > 1
     ]
     assert duplicates == [], f"redefined in this file: {duplicates}"
+
+
+# -- figures remember what they were drawn from --------------------------
+
+
+def test_a_figure_stamp_round_trips_through_a_png(tmp_path):
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    from utils.results import figure_stamp, read_figure_stamp
+
+    stamp = figure_stamp(
+        _window(1, 69), "results.parquet", {"time_step": 8}
+    )
+    path = tmp_path / "f.png"
+    fig, axis = plt.subplots()
+    axis.plot([0, 1], [0, 1])
+    fig.savefig(path, metadata=stamp)
+    plt.close(fig)
+
+    read_back = read_figure_stamp(path)
+    assert read_back["window_start"] == "1"
+    assert read_back["window_end"] == "69"
+    assert read_back["results_source"] == "results.parquet"
+    assert '"time_step": 8' in read_back["results_settings"]
+
+
+def test_an_unstamped_figure_reads_as_empty(tmp_path):
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    from utils.results import read_figure_stamp
+
+    path = tmp_path / "f.png"
+    fig, axis = plt.subplots()
+    axis.plot([0, 1], [0, 1])
+    fig.savefig(path)
+    plt.close(fig)
+
+    # Must be empty rather than raising, so the audit can call it stale.
+    assert read_figure_stamp(path) == {}
+
+
+def test_reading_a_stamp_from_a_file_that_is_not_a_png_is_empty(tmp_path):
+    from utils.results import read_figure_stamp
+
+    path = tmp_path / "not_an_image.png"
+    path.write_text("this is not a png")
+    assert read_figure_stamp(path) == {}

@@ -24,6 +24,7 @@ import pandas as pd  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from utils.results import figure_stamp  # noqa: E402
 from utils.config import load_config, repo_root  # noqa: E402
 from utils.data_loading import (  # noqa: E402
     ALL_CHANNELS,
@@ -182,7 +183,11 @@ def main(argv: list[str] | None = None) -> int:
     figures_dir = repo_root() / "1.assess_photobleaching_and_clean" / "figures"
     figures_dir.mkdir(parents=True, exist_ok=True)
     out_path = figures_dir / "control_intensity_over_time.png"
-    fig.savefig(out_path, dpi=150)
+    fig.savefig(
+        out_path,
+        dpi=150,
+        metadata=figure_stamp(config.window, "photobleaching_summary.json"),
+    )
     print(f"Wrote {out_path.relative_to(repo_root())}")
     return 0
 

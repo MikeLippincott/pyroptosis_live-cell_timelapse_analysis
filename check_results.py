@@ -23,7 +23,11 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from utils.config import load_config, repo_root  # noqa: E402
-from utils.results import settings_of, window_of  # noqa: E402
+from utils.results import (  # noqa: E402
+    read_figure_stamp,
+    settings_of,
+    window_of,
+)
 
 # A time step above this is a smoke run, not a full one. Module 4's figure
 # is built from every 8th timepoint; every 48th gives 6 points and a curve
@@ -83,6 +87,53 @@ def describe(path: Path, wanted: tuple[int, int]) -> tuple[str, list[str]]:
     return ("stale" if problems else "ok"), problems
 
 
+def find_figures() -> list[Path]:
+    """Return every figure in the repository, sorted."""
+    return sorted(repo_root().glob("*/figures/*.png"))
+
+
+def describe_figure(path: Path, wanted: tuple[int, int]) -> tuple[str, list[str]]:
+    """Check one figure against the window in force.
+
+    A figure is a build artifact of a results file, and it carries no stamp
+    unless one was saved into it. A plot rebuilt from coarse results looks
+    exactly like one rebuilt from good results, and the file's modification
+    time does not help: re-running a plot script touches the figure whether
+    or not anything changed.
+
+    Args:
+        path: The figure.
+        wanted: The inclusive window in force.
+
+    Returns:
+        A status and the notes found.
+    """
+    stamp = read_figure_stamp(path)
+    if not stamp:
+        return "unstamped", [
+            "no stamp, so it cannot be checked; re-run the plot script"
+        ]
+
+    problems: list[str] = []
+    found = (int(stamp["window_start"]), int(stamp["window_end"]))
+    if found != wanted:
+        problems.append(
+            f"drawn from timepoints {found[0]}-{found[1]}, "
+            f"but {wanted[0]}-{wanted[1]} is in force"
+        )
+
+    import json
+
+    settings = json.loads(stamp.get("results_settings") or "{}")
+    step = settings.get("time_step")
+    if isinstance(step, int) and step > SMOKE_TIME_STEP:
+        problems.append(
+            f"drawn from a smoke run (time_step={step}), not publishable"
+        )
+
+    return ("stale" if problems else "ok"), problems
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse the command line arguments."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -122,9 +173,25 @@ def main(argv: list[str] | None = None) -> int:
         for problem in problems:
             print(f"         {problem}")
 
+    figures = find_figures()
+    if figures:
+        print("\nFigures")
+        for path in figures:
+            status, problems = describe_figure(path, wanted)
+            if status in {"stale", "unstamped"} and worst == "ok":
+                worst = status
+            marker = {
+                "ok": "ok   ",
+                "stale": "STALE",
+                "unstamped": "OLD  ",
+            }[status]
+            print(f"  {marker} {path.relative_to(repo_root())}")
+            for problem in problems:
+                print(f"         {problem}")
+
     print()
     if worst == "ok":
-        print("Every results file matches the window in force.")
+        print("Every results file and figure matches the window in force.")
         return 0
 
     print(

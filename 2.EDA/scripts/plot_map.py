@@ -24,7 +24,11 @@ import pandas as pd  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from utils.config import load_config, repo_root  # noqa: E402
-from utils.results import read_results  # noqa: E402
+from utils.results import (  # noqa: E402
+    figure_stamp,
+    read_results,
+    settings_of,
+)
 
 #: Colour per feature set, so every figure in the repo matches.
 FEATURE_SET_COLOURS = {
@@ -195,7 +199,13 @@ def main(argv: list[str] | None = None) -> int:
     figures_dir = repo_root() / "2.EDA" / "figures"
     figures_dir.mkdir(parents=True, exist_ok=True)
     out_path = figures_dir / "map_over_time.png"
-    fig.savefig(out_path, dpi=150)
+    fig.savefig(
+        out_path,
+        dpi=150,
+        metadata=figure_stamp(
+            config.window, "map_over_time.parquet", settings_of(results)
+        ),
+    )
     print(f"\nWrote {out_path.relative_to(repo_root())}")
     return 0
 

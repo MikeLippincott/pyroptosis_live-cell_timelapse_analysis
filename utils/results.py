@@ -102,6 +102,65 @@ def settings_of(frame: pd.DataFrame) -> dict[str, Any]:
         return {}
 
 
+def figure_stamp(
+    window: AnalysisWindow, source: Path | str, settings: dict[str, Any] | None = None
+) -> dict[str, str]:
+    """Build PNG metadata recording what a figure was drawn from.
+
+    A figure carries no stamp of its own, so a plot rebuilt from coarse or
+    stale results looks exactly like one rebuilt from good results. File
+    modification times do not settle it either: re-running a plot script
+    touches the figure without changing what it shows.
+
+    Args:
+        window: The window the underlying results were computed under.
+        source: The results file the figure was drawn from.
+        settings: The run settings of those results.
+
+    Returns:
+        A metadata mapping for matplotlib's savefig.
+    """
+    return {
+        "window_start": str(window.start_timepoint),
+        "window_end": str(window.end_timepoint),
+        "window_source": str(window.source),
+        "results_source": str(Path(source).name),
+        "results_settings": json.dumps(settings or {}, sort_keys=True),
+        "drawn_at": _dt.datetime.now().isoformat(timespec="seconds"),
+    }
+
+
+def read_figure_stamp(path: Path | str) -> dict[str, str]:
+    """Read back the metadata a figure was saved with.
+
+    Args:
+        path: The PNG.
+
+    Returns:
+        The stamp, empty when the figure carries none.
+    """
+    from PIL import Image
+
+    try:
+        with Image.open(path) as image:
+            info = dict(image.info)
+    except (OSError, ValueError):
+        return {}
+    return {
+        key: str(value)
+        for key, value in info.items()
+        if key
+        in {
+            "window_start",
+            "window_end",
+            "window_source",
+            "results_source",
+            "results_settings",
+            "drawn_at",
+        }
+    }
+
+
 def window_of(frame: pd.DataFrame) -> tuple[int, int] | None:
     """Return the window a results frame was computed under.
 
