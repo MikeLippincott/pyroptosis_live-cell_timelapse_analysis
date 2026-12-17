@@ -1465,3 +1465,33 @@ def test_an_unconfirmed_interval_never_reaches_a_figure():
     assert label_time_axis(axis, confirmed, hours=False) is False
     assert "10 min apart" in axis.get_xlabel()
     plt.close(figure)
+
+
+def test_every_stamped_script_is_in_the_pipeline():
+    """A script nobody runs produces a file nobody refreshes.
+
+    held_out_specification_check.py wrote a stamped results file and was
+    not in run_all.sh, so the audit would have checked a file the pipeline
+    never regenerated: it would read "ok" right up until the window changed
+    and then stay stale forever, because nothing recomputed it.
+
+    So every script that calls write_results must appear in run_all.sh.
+    """
+    from utils.config import repo_root
+
+    root = repo_root()
+    pipeline = (root / "run_all.sh").read_text()
+
+    missing = []
+    for script in sorted(root.glob("*/scripts/*.py")):
+        source = script.read_text()
+        if "write_results(" not in source:
+            continue
+        if script.name not in pipeline:
+            missing.append(f"{script.parent.parent.name}/{script.name}")
+
+    assert not missing, (
+        "These scripts write stamped results but run_all.sh never runs "
+        "them, so their files go stale with nothing to refresh them:\n  "
+        + "\n  ".join(missing)
+    )

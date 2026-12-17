@@ -153,6 +153,8 @@ echo "--- cross-checks on the death-mode result ---"
 "$PYTHON" -W ignore 4.predicting_cell_death_mode/scripts/feature_family_contribution.py \
     --time-step "$CHECK_STEP" --block-shuffles "$CHECK_SHUFFLES"
 "$PYTHON" -W ignore 4.predicting_cell_death_mode/scripts/intensity_direction.py
+"$PYTHON" -W ignore 4.predicting_cell_death_mode/scripts/held_out_specification_check.py \
+    --time-step "$CHECK_STEP"
 "$PYTHON" -W ignore 3.compare_sytox_to_CL/scripts/reconcile_with_module4.py
 
 # --strict so the pipeline FAILS when its own output does not pass. Without
