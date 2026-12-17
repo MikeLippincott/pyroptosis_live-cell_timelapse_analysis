@@ -557,19 +557,25 @@ was not.
 
 ### Where the drift was, and why
 
-Every number found drifting in this repository was in module 4. Modules 2
-and 3 reproduce their READMEs exactly: module 2's per-treatment mAP table
-and its paired early advantage of +0.086 at p = 3.6e-05 both recompute
-from `map_over_time.parquet` to the stated digits.
+Module 2 reproduces its README exactly: the per-treatment mAP table and
+the paired early advantage of +0.086 at p = 3.6e-05 both recompute from
+`map_over_time.parquet` to the stated digits.
 
-That is not because module 2 is better written. It is because its results
-file was never re-run at changed settings. **All of the drift had one
-cause: a file regenerated with a different shuffle count or time step
-while the prose that quoted it stayed as it was.** Module 4 was re-run
-repeatedly today, which is exactly why it drifted and module 2 did not.
+Module 3 did not. It stated **5 wells are seen only by SYTOX** two
+paragraphs above a table giving 25 wells for HCI and 27 for SYTOX, a
+difference of 2, and its own file gives 2. Both statements sat on the same
+page, and the readings that matter, the onset medians and the false
+positives, were all correct.
 
-Six tests now pin stated numbers to the files that produce them, module 2
-included, so the next re-run fails loudly instead of leaving prose behind.
+So the diagnosis that drift lives only where files are re-run was too
+tidy. Module 3's error is a different kind: not a number left behind by a
+re-run, but one that was never right and was never checked, in a sentence
+nobody reread because the table beside it looked fine.
+
+What the two share is that **a number living only in prose has nothing to
+disagree with**. Seven tests now pin stated numbers to the files that
+produce them, across modules 2, 3 and 4, including one that checks a
+README against itself.
 
 ### Death mode is perfectly confounded with plate column
 

@@ -1835,3 +1835,51 @@ def test_module_2_tables_match_their_file():
     assert p_value < 1e-4, (
         f"module 2 states p = 3.6e-05 early; recomputing gives {p_value:.2g}"
     )
+
+
+def test_module_3_counts_agree_with_its_file_and_itself():
+    """Module 3 said 5 wells in one place and 2 in another.
+
+    "5 wells are seen only by SYTOX" sat two paragraphs above a table
+    giving 25 wells for HCI and 27 for SYTOX, a difference of 2, and
+    onset_timing.parquet gives 2. Both statements were on the same page.
+    """
+    import re
+
+    import pandas as pd
+
+    from utils.config import repo_root
+
+    root = repo_root()
+    path = root / "3.compare_sytox_to_CL" / "results" / "onset_timing.parquet"
+    if not path.is_file():
+        import pytest
+
+        pytest.skip("the onset file has not been generated yet")
+
+    frame = pd.read_parquet(path)
+    only_sytox = int(
+        (frame["onset_hci"].isna() & frame["onset_sytox"].notna()).sum()
+    )
+    hci_wells = int(frame["onset_hci"].notna().sum())
+    sytox_wells = int(frame["onset_sytox"].notna().sum())
+
+    # The file must be internally consistent before the prose is checked.
+    assert sytox_wells - hci_wells == only_sytox, (
+        "the onset file disagrees with itself about the asymmetry"
+    )
+
+    readme = (root / "3.compare_sytox_to_CL" / "README.md").read_text()
+    stated = re.search(
+        r"\*\*(\d+) wells are seen only by SYTOX", readme
+    )
+    assert stated, "module 3 should state how many wells only SYTOX saw"
+    assert int(stated.group(1)) == only_sytox, (
+        f"module 3 states {stated.group(1)} wells seen only by SYTOX but "
+        f"the file gives {only_sytox}"
+    )
+
+    for label, count in (("HCI", hci_wells), ("SYTOX", sytox_wells)):
+        assert f"| {label} | {count} wells |" in readme, (
+            f"module 3's table should give {label} as {count} wells"
+        )

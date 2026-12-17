@@ -56,7 +56,15 @@ python scripts/onset_timing.py --metric cosine   # the metric module 2 uses
 | Euclidean | no, median lead 0 timepoints, p = 0.22 |
 | cosine | no, median lead 0 timepoints, p = 0.30 |
 
-5 wells are seen only by SYTOX; none only by HCI.
+**2 wells are seen only by SYTOX; none only by HCI.** This read 5 until it
+was checked against `onset_timing.parquet`, which gives 2, as does the
+25-against-27 count further down this page. The two statements had
+contradicted each other on the same page.
+
+Only the cosine run is stored: both runs write the same file, so
+`onset_timing.parquet` holds whichever ran last, and its `Meta_settings`
+names the metric. The Euclidean row above comes from a run that is not on
+disk, which is why only the cosine row is pinned by a test.
 
 Running it with cosine changes nothing, so the disagreement with module 2 is
 not about geometry. The two modules measure different things:
