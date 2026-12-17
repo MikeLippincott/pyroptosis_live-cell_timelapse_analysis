@@ -11,7 +11,6 @@ Run:
 
 from __future__ import annotations
 
-import json
 import sys
 from pathlib import Path
 
@@ -24,7 +23,7 @@ import pandas as pd  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from utils.results import describe_path, figure_stamp  # noqa: E402
+from utils.results import describe_path, figure_stamp, read_json_results  # noqa: E402
 from utils.config import load_config, repo_root  # noqa: E402
 
 FEATURE_SET_LABELS = {
@@ -53,8 +52,7 @@ def main() -> int:
         raise FileNotFoundError(
             f"{results_path} not found. Run train_death_mode.py first."
         )
-    with results_path.open("r", encoding="utf-8") as handle:
-        results = json.load(handle)
+    results = read_json_results(results_path, config.window)
 
     fig, axes = plt.subplots(1, 3, figsize=(15, 4.8))
     accuracy_axis, hci_axis, sytox_axis = axes

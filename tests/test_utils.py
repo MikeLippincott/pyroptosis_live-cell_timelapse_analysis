@@ -1740,7 +1740,6 @@ def test_no_readme_quotes_a_file_the_audit_rejects():
     So: any results file a README names must pass the audit's own settings
     checks, whatever its window.
     """
-    import re
 
     import check_results as audit
     import pandas as pd
@@ -2554,6 +2553,11 @@ def test_no_script_uses_a_name_it_never_defines():
     for hardcoded paths, which is a different question from whether the
     code runs. This asks the question directly, with ruff's F821.
 
+    F401, unused imports, rides along. Moving build_model into utils left
+    three sklearn imports behind in train_death_mode, and switching to
+    write_json_results left json imported in two scripts. Thirteen in all,
+    most of them debris from this session's own refactors.
+
     Skipped when ruff is absent rather than failing, since it is a
     developer tool and not a dependency of the analysis.
     """
@@ -2569,13 +2573,14 @@ def test_no_script_uses_a_name_it_never_defines():
         pytest.skip("ruff is not installed; install it to get this check")
 
     finished = subprocess.run(
-        [ruff, "check", "--select", "F821", "--no-cache", "."],
+        [ruff, "check", "--select", "F821,F401", "--no-cache", "."],
         cwd=repo_root(),
         capture_output=True,
         text=True,
         timeout=120,
     )
     assert finished.returncode == 0, (
-        "a name is used that nothing defines, which is a crash waiting for "
-        f"the line to run:\n{finished.stdout}"
+        "ruff found an undefined name or an unused import. The first is "
+        "a crash waiting for the line to run; the second is usually debris "
+        f"left by a refactor:\n{finished.stdout}"
     )

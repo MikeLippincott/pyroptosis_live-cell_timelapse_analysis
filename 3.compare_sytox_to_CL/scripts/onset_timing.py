@@ -46,7 +46,7 @@ from utils.data_loading import (  # noqa: E402
     list_columns,
     load_profiles,
 )
-from utils.labels import CONTROL, add_treatment_columns  # noqa: E402
+from utils.labels import add_treatment_columns  # noqa: E402
 
 #: The control wells, named by TREATMENT. utils.labels.CONTROL is the
 #: death-mode LABEL ("control"), which is a different string: confusing the

@@ -332,3 +332,37 @@ def json_window(path: Path) -> tuple[int, int] | None:
     if start is None or end is None:
         return None
     return int(start), int(end)
+
+
+def read_json_results(path: Path, window: AnalysisWindow | None = None) -> dict:
+    """Read a stamped JSON results file, without its stamp.
+
+    Args:
+        path: The JSON file.
+        window: When given, warn if the file describes another window.
+
+    Returns:
+        The payload, with the _meta block removed.
+
+    Consumers iterate the top-level keys of these files, so handing them
+    the stamp breaks them: adding _meta to death_mode_results.json made
+    plot_death_mode read it as a feature set and raise KeyError on
+    balanced_accuracy. This strips it, the way read_results drops the
+    Meta_ columns from a parquet.
+    """
+    with Path(path).open(encoding="utf-8") as handle:
+        payload = json.load(handle)
+
+    meta = payload.pop("_meta", None)
+    if window is not None and isinstance(meta, dict):
+        start, end = meta.get("window_start"), meta.get("window_end")
+        if start is not None and end is not None:
+            found = (int(start), int(end))
+            wanted = (window.start_timepoint, window.end_timepoint)
+            if found != wanted:
+                print(
+                    f"  WARNING: {Path(path).name} was computed over "
+                    f"timepoints {found[0]}-{found[1]}, but "
+                    f"{wanted[0]}-{wanted[1]} is in force."
+                )
+    return payload

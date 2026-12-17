@@ -1,4 +1,14 @@
 {
+  "_meta": {
+    "window_start": 1,
+    "window_end": 288,
+    "window_source": "default (no photobleaching assessment yet)",
+    "written_at": "2026-12-17T01:08:50",
+    "settings": {
+      "profile": "normalized",
+      "reads_whole_timelapse": true
+    }
+  },
   "profile": "normalized",
   "n_timepoints": 288,
   "control_wells": [

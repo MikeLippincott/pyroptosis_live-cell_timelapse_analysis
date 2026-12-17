@@ -52,7 +52,7 @@ if __name__ != "__main__":
         "or run this script as a subprocess."
     )
 
-import sys, itertools
+import sys
 from pathlib import Path
 import numpy as np, pandas as pd
 ROOT = Path("/home/lippincm/4TB_A/pyroptosis_live-cell_timelapse_analysis")

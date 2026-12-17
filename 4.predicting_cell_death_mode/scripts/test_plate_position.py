@@ -49,7 +49,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from utils.models import build_model
 
-from utils.config import load_config, repo_root  # noqa: E402
+from utils.config import load_config  # noqa: E402
 from utils.data_loading import (  # noqa: E402
     TREATMENT_COLUMNS,
     aggregate_fovs,

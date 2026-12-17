@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from utils.config import AnalysisWindow, Config, load_config
+from utils.config import AnalysisWindow, Config
 
 METADATA_PREFIX = "Metadata_"
 
