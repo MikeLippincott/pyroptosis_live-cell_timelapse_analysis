@@ -545,14 +545,30 @@ accuracies cannot be compared directly. Pooled over timepoints:
 | HCI | 0.847 | 0.724 | +0.123 |
 | SYTOX | 0.778 | 0.593 | **+0.185** |
 
-**These two floors have not been regenerated.** `train_death_mode.py`,
-which produces them, takes no `--block-shuffles` flag and writes no stamped
-results, so the audit cannot see them and the thin-floor correction has not
-been applied. Averaging the per-timepoint gains at 15 shuffles instead
-gives HCI +0.155 and SYTOX +0.096, which points the other way. That is a
-different method, not a refutation, but **treat the SYTOX +0.185 in this
-table as unverified** until the script is brought up to the same standard
-as the rest of the module.
+Regenerated at 15 shuffles by `test_plate_position.py`, which produces
+them, the same table reads:
+
+| Feature set | Real | Grouping floor | Gain |
+| --- | --- | --- | --- |
+| HCI | 0.889 | 0.752 | +0.137 |
+| SYTOX | 0.778 | 0.616 | **+0.162** |
+
+**SYTOX still gains slightly more pooled, so the correction stands**, but
+the gap narrowed from 0.062 to 0.025. The script now writes a stamped
+`plate_position.parquet`, so the audit can see it.
+
+#### A second p-value floor, found here
+
+This check's p-value is a permutation p, so its smallest possible value is
+1/(shuffles+1). **At 15 shuffles nothing can score below 0.0625**, however
+large the effect, and both rows above duly came back non-significant
+(0.125 and 0.0625) in a way that says nothing about the effect.
+
+That is the same failure as the Wilcoxon floor recorded below, in a
+different form, and it was invisible for the same reason: a non-significant
+p-value reads as a weak result rather than as an impossible test. The
+default is now 20, the minimum at which p < 0.05 is reachable, and the
+script prints a NOTE when the count is too low to reach it.
 
 HCI scores higher in absolute terms partly because HCI features make
 replicate wells resemble each other more, whatever the label means. Above

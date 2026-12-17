@@ -21,6 +21,10 @@ CHECK_STEP=4
 # floor moved the gain figures by up to 0.1 between time steps, which made
 # the second decimal of every reported gain meaningless.
 CHECK_SHUFFLES=15
+# The position check's p-value is a permutation p, so its smallest possible
+# value is 1/(shuffles+1). Below 20 no result under 0.05 can be reached at
+# all, however strong the effect.
+POSITION_SHUFFLES=20
 
 PYTHON=".venv/bin/python"
 if [ ! -x "$PYTHON" ]; then
@@ -41,6 +45,7 @@ if [ "${1:-}" = "--quick" ]; then
     TIME_STEP=48
     CHECK_STEP=16
     CHECK_SHUFFLES=3
+    POSITION_SHUFFLES=5
     NULL_REPEATS=5
     MAP_NULL=50
     echo "=============================================="
@@ -118,7 +123,7 @@ echo "=============================================="
     --time-step "$TIME_STEP" --null-repeats 5 --block-shuffles 6
 "$PYTHON" 4.predicting_cell_death_mode/scripts/plot_death_mode_over_time.py
 "$PYTHON" -W ignore 4.predicting_cell_death_mode/scripts/test_plate_position.py \
-    --time-step "$TIME_STEP"
+    --time-step "$TIME_STEP" --block-shuffles "$POSITION_SHUFFLES"
 
 echo
 echo "=============================================="

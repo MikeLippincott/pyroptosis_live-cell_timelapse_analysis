@@ -59,7 +59,8 @@ from utils.data_loading import (  # noqa: E402
     list_columns,
     load_profiles,
 )
-from utils.labels import add_treatment_columns  # noqa: E402
+from utils.labels import add_treatment_columns
+from utils.results import write_results  # noqa: E402
 
 
 def add_position_columns(frame: pd.DataFrame) -> pd.DataFrame:
@@ -150,8 +151,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--block-shuffles",
         type=int,
-        default=10,
-        help="How many block-shuffled runs build the geography null.",
+        default=20,
+        help="How many block-shuffled runs build the grouping floor. This "
+             "also sets the smallest p-value reachable, at 1/(n+1): with 15 "
+             "runs nothing can score below 0.0625, so 20 is the minimum for "
+             "a p-value under 0.05 to be possible at all.",
     )
     return parser.parse_args(argv)
 
@@ -227,7 +231,17 @@ def main(argv: list[str] | None = None) -> int:
         shuffle_labels_by_block(labelled, args.seed + repeat)
         for repeat in range(args.block_shuffles)
     ]
-    print(f"  {'feature set':<16}{'real':>8}{'grouping':>10}{'gain':>8}{'p':>8}")
+    floor_p = 1 / (args.block_shuffles + 1)
+    print(
+        f"  {'feature set':<16}{'real':>8}{'grouping':>10}{'gain':>8}{'p':>8}"
+    )
+    if floor_p > 0.05:
+        print(
+            f"  NOTE: with {args.block_shuffles} shuffles the smallest "
+            f"reachable p-value is {floor_p:.3f}, so no result below 0.05 is "
+            "possible here however strong the effect. Pass at least "
+            "--block-shuffles 20."
+        )
     block_summary: dict[str, float] = {}
     for set_name in ("hci", "single_marker"):
         real = score(
@@ -268,9 +282,55 @@ def main(argv: list[str] | None = None) -> int:
         "from them being neighbours. The real labels add "
         f"{hci_accuracy - block_mean:+.3f} on top of that."
     )
+    # This used to print that the comparison is unaffected because both
+    # feature sets see the same wells in the same layout. That is false, and
+    # the table above is what disproves it: the two sets reach DIFFERENT
+    # grouping floors, so a difference in their raw accuracies is not a
+    # difference in what they know. Each must be read against its own floor.
+    hci_gain = hci_accuracy - block_summary["hci"]
+    sytox_floor = block_summary["single_marker"]
     print(
-        "  The HCI-versus-SYTOX comparison is unaffected either way: both "
-        "feature sets see the same wells in the same layout."
+        f"\n  The two feature sets do NOT share a floor: HCI's is "
+        f"{block_summary['hci']:.3f} and SYTOX's is {sytox_floor:.3f}. So "
+        "their raw accuracies cannot be compared directly, and each gain "
+        "above its own floor is the figure to read."
+    )
+    print(
+        "  Pooling also mixes the early window, where the claim rests, with "
+        "the late one where SYTOX works well. death_mode_over_time.py scores "
+        "per timepoint for that reason, and its early window is where the "
+        "comparison belongs."
+    )
+
+    write_results(
+        pd.DataFrame(
+            [
+                {
+                    "check": "position_only",
+                    "accuracy": position_accuracy,
+                    "grouping_floor": float("nan"),
+                    "gain_above_floor": float("nan"),
+                },
+                *(
+                    {
+                        "check": f"block_shuffle_{name}",
+                        "accuracy": accuracy,
+                        "grouping_floor": block_summary[name],
+                        "gain_above_floor": accuracy - block_summary[name],
+                    }
+                    for name, accuracy in [("hci", hci_accuracy)]
+                ),
+            ]
+        ),
+        Path(__file__).resolve().parents[1] / "results" / "plate_position.parquet",
+        config.window,
+        settings={
+            "time_step": args.time_step,
+            "n_timepoints": len(timepoints),
+            "block_shuffles": args.block_shuffles,
+            "profile": args.profile,
+            "seed": args.seed,
+        },
     )
     return 0
 
