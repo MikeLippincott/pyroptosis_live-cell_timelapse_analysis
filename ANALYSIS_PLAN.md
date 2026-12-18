@@ -19,7 +19,74 @@ High-content imaging (HCI) stains (**ChromaLIVE 488**, **ChromaLIVE 640**, **Nuc
 
 ## 2. Verified Data & Execution Architecture
 
-| Item | Details |
+use specific features to compare the feature value against time for SYTOX and HCI channels. ✅ `0.feature_over_time` (the three Nuclei intensity measures present in all four stains; baseline-subtracted $\Delta x_{w,t}$) and `1.plot_feature_over_time` (R).
+
+---
+
+## Module 4 — `4.predicting_cell_death_mode` (partly done)
+
+Status of the "How to do it" list below: ✅ elastic net; ✅ coefficients saved (`results/coefficients.parquet`); ✅ CV split by well; ✅ per-timepoint accuracy; ✅ shuffled-label baseline (`permutation_null.csv`); ✅ shape-only baseline and ✅ time as a variable (`6.baseline_shape_and_time`); ✅ baseline-adjusted features (same notebook). ✅ hierarchical ODE-form (logistic) response curves on raw features, with onset difference posterior, posterior predictive check and a correlated-error variant (`7.hierarchical_response_curves`; closed form in NumPyro because the dynestyx filter was too slow on CPU and GPU). Not done: saving the fitted model with joblib, a decision on thapsigargin / MCC950 wells, the secondary-condition evaluation, and tests.
+
+**Goal:** predict the death mode (pyroptosis, apoptosis, or control) from HCI features, from SYTOX features, and from both. Compare the three.
+
+**Why this is the strongest test of the hypothesis:** SYTOX reports only that the membrane broke. It cannot say *how* the cell died. If HCI predicts the death mode and SYTOX does not, the claim is demonstrated rather than argued.
+
+**Proposed approach:**
+1. Label wells by treatment: pyroptosis (nigericin + LPS, flagellin, UM5856?), apoptosis (staurosporine), control (DMSO), and a decision on thapsigargin and the MCC950 rescue wells.
+2. Three feature sets: HCI-only, SYTOX-only, both. Same model, same splits.
+3. Split by **well**, not by row, so the model cannot memorize a well. Grouped cross-validation with the well as the group.
+4. Report balanced accuracy or macro F1 and a confusion matrix per feature set, and a per-timepoint accuracy curve.
+5. Baselines: shuffled labels, and shape-only features.
+
+
+**How to do it:** Use sklearn;s elastic net and save the model and the coefficients. Use the coefficients to identify which features are most predictive of each death mode. Use a CV split by well to avoid overfitting. 
+
+Use time as a variable in the model, but also report the accuracy per timepoint to see if the model is picking up early signals of death mode.
+# PLAN.md — Module 4: Predicting Cell Death Mode
+
+## 1. Objective
+
+Implement the `4.predicting_cell_death_mode` analysis module to investigate whether high-content imaging (HCI) features can distinguish pyroptosis-associated, apoptosis-associated, and control treatment conditions.
+
+The central scientific hypothesis is:
+
+**High-content morphological profiling captures treatment-associated signatures that distinguish pyroptosis-associated from apoptosis-associated responses earlier than membrane-permeability measurements (SYTOX), providing complementary information about the temporal progression of cell death.**
+
+The analysis must distinguish three claims:
+
+1. **Classification:** HCI features discriminate treatment-defined classes.
+2. **Complementarity:** HCI provides predictive information beyond SYTOX measurements.
+3. **Temporal discrimination:** HCI distinguishes treatment-associated classes earlier than SYTOX.
+
+The current dataset contains one independent experimental run, well-level HCI features, matched SYTOX measurements, and time-lapse acquisitions every 10 minutes.
+
+Do not claim individual-cell fate prediction, definitive death-mode identification, or between-experiment generalization.
+
+---
+
+## 2. Agent Permissions and Working Rules
+
+- Inspect and read all relevant repository files, notebooks, documentation, configurations, and data schemas.
+- Create and modify Python scripts, notebooks, configuration files, documentation, and tests.
+- Install or update dependencies when necessary, using the repository's established environment management approach.
+- Execute computational analyses, tests, linting, and validation.
+- Do not interact with Git. Do not run Git commands, commit, push, pull, checkout, reset, or modify Git configuration.
+- Never overwrite original experimental data.
+- Preserve existing pipeline conventions and avoid unnecessary changes outside Module 4.
+- Do not invent feature names, treatment mappings, dose assignments, acquisition schedules, or data locations.
+- Do not silently discard observations or features.
+- Document assumptions and unresolved questions.
+- Stop and request clarification when a missing experimental detail materially affects scientific validity.
+- Prefer reusable, modular Python code over notebook-only implementations.
+- Keep computational outputs, intermediate datasets, and final figures reproducible.
+
+## 3. Scientific Design
+
+### 3.1 Experimental classes
+
+Primary classification:
+
+| Treatment | Assigned class |
 |---|---|
 | **Acquisition** | 288 timepoints at 10-minute nominal intervals (`Interval="PT10M"`, `Iteration="288"` in `MeasurementProtocol.xml`), **48 hours** total. |
 | **Source profiles** | 45,792 FOV × timepoint rows (40 wells × 4 FOVs × 288 timepoints, minus missing well C3 FOV 1). `consensus_profiles_*` are byte-identical to `aggregate_profiles_*` and skipped. |

@@ -14,7 +14,10 @@ Can a well's death mode (apoptosis, pyroptosis, control) be called from HCI feat
 | `2.compare_methods` | paired tests per comparison and window (bootstrap CI, exact sign-flip, Wilcoxon, BH); label-permutation null per method |
 | `3.death_mode_information` | per-class recall, confusion, coefficient weight by stain, dose generalization, interval widths |
 | `4.bayesian_response_curve_dynestyx` | per-well Bayesian logistic-ODE and ODE+noise fits with [dynestyx](https://github.com/BasisResearch/dynestyx) (needs `uv sync --group bayes`, or `uv pip install dynestyx`) |
-| `5.plot_results` (R) | all figures in `figures/` |
+| `5.plot_results` (R) | figures of notebooks 0-4 in `figures/` |
+| `6.baseline_shape_and_time` | baseline-adjusted (delta) features, a shape-only baseline, and pooled models with time as a variable (hourly timepoints) |
+| `7.hierarchical_response_curves` | hierarchical (class-pooled) logistic curves fitted to the raw well features of each stain, onset difference HCI minus SYTOX, posterior predictive check, correlated-error variant; convergence gate. Closed-form solution of the logistic ODE in NumPyro; the dynestyx filter was too slow (CPU and GPU) |
+| `8.plot_hierarchical` (R) | `hierarchical_fits.png`, `hierarchical_onset_difference.png` |
 
 Outputs: `results/` (tables), `figures/` (600 dpi PNG). `_superseded/` holds the earlier module 4 outputs and scripts, kept for reference and not produced by these notebooks.
 
@@ -43,7 +46,7 @@ Comparisons: **1a** `hci_nuclei` vs `sytox_nuclei`, **1b** `hci_intensity` vs `s
 ## Limits that apply to every result
 
 - **Treatment is confounded with plate column** (apoptosis wells in column 2, pyroptosis in column 3; DMSO in 2-4). Column alone gives 0.69 balanced accuracy.
-- **HCI features already classify at t = 1** (0.73-0.76) before drugs can act, against 0.45-0.48 for SYTOX: a well-level offset (position, density, staining). The early HCI lead sits on top of this offset. A baseline-subtracted (delta) feature set would address it and has not been run in this version.
+- **HCI features already classify at t = 1** (0.73-0.76) before drugs can act, against 0.45-0.48 for SYTOX: a well-level offset (position, density, staining). The early HCI lead sits on top of this offset. Notebook 6 ran the baseline-subtracted (delta) feature set: it does not remove the early HCI classification (0.76-0.78 at t = 1), so the early window is not informative about death mode for any set.
 - 16 wells, one plate; p-values describe this plate. HCI sets also have more features than SYTOX (317 vs 135; 24 vs 5).
 - Upstream feature selection used the whole plate; time is nominal; out-of-fold probabilities are model outputs.
 - The effective regularization (C = 1, l1_ratio = 0.5) is fixed, not tuned; no hyperparameter search.
