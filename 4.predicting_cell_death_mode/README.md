@@ -19,6 +19,8 @@ Can a well's death mode (apoptosis, pyroptosis, control) be called from HCI feat
 | `7.hierarchical_response_curves` | hierarchical (class-pooled) logistic curves fitted to the raw well features of each stain, onset difference HCI minus SYTOX, posterior predictive check, correlated-error variant; convergence gate. Closed-form solution of the logistic ODE in NumPyro; the dynestyx filter was too slow (CPU and GPU) |
 | `8.plot_hierarchical` (R) | `hierarchical_fits.png`, `hierarchical_onset_difference.png` |
 
+New to the ODE curve fits (notebooks 1, 4, 7)? See [ODE_README.md](ODE_README.md) for a plain-English explanation.
+
 Outputs: `results/` (tables), `figures/` (600 dpi PNG). `_superseded/` holds the earlier module 4 outputs and scripts, kept for reference and not produced by these notebooks.
 
 ## Feature sets (Nuclei compartment only)
