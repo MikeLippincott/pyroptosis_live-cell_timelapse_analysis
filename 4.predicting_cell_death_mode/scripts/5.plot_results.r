@@ -1,3 +1,8 @@
+# # 4. Plot module 4 results (R / ggplot2)
+# Figures drawn from the tables written by notebooks 0-3. Run those first.
+
+# ## Imports
+
 suppressPackageStartupMessages({ library(ggplot2); library(dplyr); library(tidyr); library(patchwork) })
 find_root <- function(d = getwd()) {
   while (!file.exists(file.path(d, "pyproject.toml"))) { p <- dirname(d); if (p == d) stop("repo root not found"); d <- p }
@@ -8,6 +13,8 @@ module_dir <- file.path(root_dir, "4.predicting_cell_death_mode")
 results_dir <- file.path(module_dir, "results")
 figures_dir <- file.path(module_dir, "figures")
 dir.create(figures_dir, showWarnings = FALSE)
+
+# ## Load data
 
 balanced_accuracy_over_time <- read.csv(file.path(results_dir, "balanced_accuracy_over_time.csv"))
 reference_position_models <- read.csv(file.path(results_dir, "reference_position_models.csv"))
@@ -32,6 +39,11 @@ comparisons <- data.frame(
   comparison = rep(c("1a nuclei profile: HCI vs SYTOX", "1b intensity only: HCI vs SYTOX", "1c nuclei profile: NucleoLive vs SYTOX", "1d intensity only: NucleoLive vs SYTOX"), each = 2),
   feature_set = c("hci_nuclei", "sytox_nuclei", "hci_intensity", "sytox_intensity", "nucleolive_nuclei", "sytox_nuclei", "nucleolive_intensity", "sytox_intensity")
 )
+well_design <- read.csv(file.path(results_dir, "well_design.csv"))
+
+# ## Plots
+
+# ## balanced_accuracy_over_time
 
 d <- balanced_accuracy_over_time %>% inner_join(comparisons, by = "feature_set", relationship = "many-to-many")
 d$hours <- (d$time - 1) / 6
@@ -67,6 +79,8 @@ ggsave(file.path(figures_dir, "balanced_accuracy_over_time.png"), p, width = wid
 
 print(p)
 
+# ## ode_timing
+
 d <- ode_fit_summary %>% filter(target == "balanced accuracy", metric %in% c("t_knee", "t_mid", "t_90"))
 d$metric <- factor(d$metric, c("t_knee", "t_mid", "t_90"), c("slope shift (onset)", "steepest rise", "90% of the rise"))
 d$feature_set <- factor(d$feature_set, rev(set_levels), rev(set_labels))
@@ -91,6 +105,8 @@ ggsave(file.path(figures_dir, "ode_timing.png"), p, width = width, height = heig
 
 print(p)
 
+# ## ode_timing_differences
+
 d <- ode_timing_differences %>% filter(target == "balanced accuracy")
 d$metric <- factor(d$metric, c("t_knee", "t_mid", "t_90"), c("slope shift (onset)", "steepest rise", "90% of the rise"))
 d$comparison <- factor(d$comparison, rev(unique(d$comparison)))
@@ -113,6 +129,8 @@ p <- (
 ggsave(file.path(figures_dir, "ode_timing_differences.png"), p, width = width, height = height, dpi = dpi)
 
 print(p)
+
+# ## paired_accuracy_difference
 
 d <- paired_tests
 d$window <- factor(d$window, c("0-6 h", "6-16 h", "16-32 h", "32-48 h"))
@@ -138,6 +156,8 @@ ggsave(file.path(figures_dir, "paired_accuracy_difference.png"), p, width = widt
 
 print(p)
 
+# ## chance_check
+
 d <- permutation_null
 d$feature_set <- factor(d$feature_set, set_levels, set_labels)
 width <- 11; height <- 5; dpi <- 600
@@ -159,6 +179,8 @@ p <- (
 ggsave(file.path(figures_dir, "chance_check.png"), p, width = width, height = height, dpi = dpi)
 
 print(p)
+
+# ## per_class_recall_over_time
 
 d <- per_class_recall_over_time
 d$hours <- (d$time - 1) / 6
@@ -186,6 +208,8 @@ ggsave(file.path(figures_dir, "per_class_recall_over_time.png"), p, width = widt
 
 print(p)
 
+# ## confusion
+
 d <- confusion_mean_probability %>% filter(window %in% c("6-16 h", "32-48 h"))
 d$feature_set <- factor(d$feature_set, set_levels, set_labels)
 lv <- c("pyroptosis", "apoptosis", "control")
@@ -211,6 +235,8 @@ ggsave(file.path(figures_dir, "confusion.png"), p, width = width, height = heigh
 
 print(p)
 
+# ## coefficient_share_by_channel
+
 d <- coefficient_share_by_channel %>% filter(time == 73)
 d$feature_set <- factor(d$feature_set, set_levels, set_labels)
 d$class <- factor(d$class, lv)
@@ -232,6 +258,8 @@ p <- (
 ggsave(file.path(figures_dir, "coefficient_share_by_channel.png"), p, width = width, height = height, dpi = dpi)
 
 print(p)
+
+# ## dose_generalization
 
 d <- dose_generalization %>% group_by(feature_set, time) %>% summarise(ba = mean(balanced_accuracy), .groups = "drop")
 d$hours <- (d$time - 1) / 6
@@ -258,6 +286,8 @@ ggsave(file.path(figures_dir, "dose_generalization.png"), p, width = width, heig
 
 print(p)
 
+# ## dynestyx_timing
+
 d <- dynestyx_group_timing %>% filter(metric == "t_knee")
 d$feature_set <- factor(d$feature_set, rev(set_levels), rev(set_labels))
 d$model <- factor(d$model, c("ode", "sde"), c("deterministic ODE", "ODE + process noise"))
@@ -281,6 +311,8 @@ p <- (
 ggsave(file.path(figures_dir, "dynestyx_timing.png"), p, width = width, height = height, dpi = dpi)
 
 print(p)
+
+# ## dynestyx_paired_timing
 
 d <- dynestyx_paired_timing %>% filter(group == "all treated", metric %in% c("t_knee", "t_90"))
 d$metric <- factor(d$metric, c("t_knee", "t_90"), c("onset (slope shift)", "90% of the rise"))
@@ -307,7 +339,13 @@ ggsave(file.path(figures_dir, "dynestyx_paired_timing.png"), p, width = width, h
 
 print(p)
 
-d <- dynestyx_curves %>% filter(model == "ode", feature_set %in% c("hci_nuclei", "sytox_nuclei"))
+# ## dynestyx_well_fits
+
+d <- dynestyx_curves %>% filter(model == "ode", feature_set %in% c("hci_nuclei", "sytox_nuclei")) %>%
+  left_join(well_design %>% select(well = Metadata_Well, treatment_class, condition), by = "well") %>%
+  arrange(treatment_class, condition, well)
+d$well <- factor(d$well, levels = unique(d$well))
+well_labels <- setNames(well_design$condition, well_design$Metadata_Well)
 d$method <- ifelse(grepl("^sytox", d$feature_set), "SYTOX Green", "HCI (3 stains)")
 width <- 12; height <- 8; dpi <- 600
 options(repr.plot.width = width, repr.plot.height = height, repr.plot.res = dpi)
@@ -316,7 +354,7 @@ p <- (
     + geom_ribbon(aes(ymin = fit_lo, ymax = fit_hi), alpha = 0.2, colour = NA)
     + geom_line(aes(y = observed), linewidth = 0.3, alpha = 0.6)
     + geom_line(aes(y = fit_median), linewidth = 0.8)
-    + facet_wrap(~well, ncol = 4)
+    + facet_wrap(~well, ncol = 4, labeller = labeller(well = well_labels))
     + scale_colour_manual(values = method_colours)
     + scale_fill_manual(values = method_colours)
     + coord_cartesian(ylim = c(0, 1))
