@@ -18,8 +18,12 @@ results_dir = module / "results"
 window = load_window(root_dir)
 w = apply_window(load_wells(root_dir), window)
 man = pd.read_parquet(root_dir / "data/interim/feature_manifest.parquet")
-man = man.loc[~man.id_like]
+man = man.loc[~man.id_like & ~man.non_finite & man.feature.isin(w.columns)]
 sets_table = pd.read_csv(results_dir / "feature_sets.csv")
+_CACHE = ['baseline_adjusted_balanced_accuracy.csv', 'pooled_time_model.csv']
+if all((results_dir / f).is_file() for f in _CACHE):
+    print('Using cached 6.baseline_shape_and_time results in', results_dir)
+    sys.exit(0)
 SETS = {s: g.feature.tolist() for s, g in sets_table.groupby("feature_set")}
 nuc = man.loc[man.compartment == "Nuclei"]
 SETS["shape_only"] = nuc.loc[nuc.category == "AreaShape", "feature"].tolist()

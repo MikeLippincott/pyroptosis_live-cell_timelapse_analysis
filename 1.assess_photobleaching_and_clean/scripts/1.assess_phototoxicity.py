@@ -39,7 +39,7 @@ figures_dir.mkdir(exist_ok=True)
 # In[ ]:
 
 
-source = profile_path("feature_selected", root_dir, data_dir)
+source = profile_path("normalized", root_dir, data_dir)
 cols = ["Metadata_Well", "Metadata_FOV", "Metadata_Time", "Metadata_Inducer1", "Metadata_Inducer2",
         "Metadata_Inhibitor", "Metadata_single_cell_count"]
 fov = pd.read_parquet(source, columns=cols)

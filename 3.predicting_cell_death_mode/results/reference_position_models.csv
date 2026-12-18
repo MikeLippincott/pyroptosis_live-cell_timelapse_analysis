@@ -1,4 +1,4 @@
 model,balanced_accuracy
-position (row + column),0.5861111111111111
-plate column only,0.7555555555555555
-plate row only,0.39444444444444443
+position (row + column),0.38611111111111107
+plate column only,0.39166666666666666
+plate row only,0.19722222222222222

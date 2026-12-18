@@ -3,7 +3,7 @@
 
 # # 2. Is there a difference between HCI and SYTOX? (Q1)
 # **Null hypothesis.** HCI and SYTOX features determine a well's death mode equally well.
-#
+# 
 # **Tests, in the order of strength of assumption.** The unit is the **well** (6 apoptosis, 6 pyroptosis, 4 control), never the cell, FOV or timepoint.
 # 1. **Paired well-bootstrap CI.** For each comparison and window of the run, the per-well correct-call rate (mean over the timepoints of the window) under method A minus method B.
 #    The statistic is the class-balanced mean difference. Wells are resampled within class (5000 times) to give a 95% interval.
@@ -11,13 +11,14 @@
 #    Two-sided p-value on the class-balanced mean difference.
 # 3. **Wilcoxon signed-rank test** on the 16 per-well differences (secondary formal test across wells).
 # 4. **Label-permutation null for each method alone** (is a method above chance at all?): class labels are permuted across wells, the whole cross-validation re-run, 100 permutations at 8 timepoints.
-#
+# 
 # **Multiple testing.** 4 comparisons x 4 windows = 16 paired tests; Benjamini-Hochberg q-values are given across all 16 for each test family.
 # **What a "significant" difference means here.** Effect size (accuracy difference and interval) is the headline. 28 wells on one plate, treatments confined to plate columns,
 # and rows of one well are dependent, so p-values describe this plate, not a population of experiments.
 # Windows: 0-6 h (timepoints 1-36), 6-16 h (37-96), 16-32 h (97-192), 32-48 h (193-288).
 
-# In[1]:
+# In[ ]:
+
 
 import os
 for v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
@@ -39,6 +40,10 @@ from utils.profiles import apply_window, load_window
 results_dir = root_dir / "3.predicting_cell_death_mode/results"
 pred = pd.read_parquet(results_dir / "well_predictions.parquet")
 design = pd.read_csv(results_dir / "well_design.csv")
+_CACHE = ['paired_tests.csv', 'permutation_null.csv']
+if all((results_dir / f).is_file() for f in _CACHE):
+    print('Using cached 2.compare_methods results in', results_dir)
+    sys.exit(0)
 TRI = ["apoptosis", "control", "pyroptosis"]
 COMPARISONS = {"1a nuclei profile: HCI vs SYTOX": ("hci_nuclei", "sytox_nuclei"),
                "1b intensity only: HCI vs SYTOX": ("hci_intensity", "sytox_intensity"),
@@ -55,9 +60,11 @@ def window_rate(s, lo, hi):
     g = pred.loc[(pred.feature_set == s) & pred.time.between(lo, hi)].groupby("well").frac_correct.mean()
     return g.loc[wells].to_numpy()
 
+
 # ## Paired tests per comparison and window
 
-# In[2]:
+# In[ ]:
+
 
 rng = np.random.default_rng(42)
 B = 5000
@@ -87,9 +94,11 @@ for col in ("p_sign_flip", "p_wilcoxon"):
 tests.to_csv(results_dir / "paired_tests.csv", index=False)
 tests.round(3).set_index(["comparison", "window"])[["ba_a", "ba_b", "diff_ba", "ci_low", "ci_high", "p_sign_flip", "q_sign_flip", "p_wilcoxon", "q_wilcoxon", "wells_a_better", "wells_b_better"]]
 
+
 # ## Is each method above chance? Label-permutation null (whole cross-validation re-run)
 
-# In[3]:
+# In[ ]:
+
 
 w_all = apply_window(pd.read_parquet(root_dir / "data/interim/well_level_feature_selected.parquet"), load_window(root_dir))
 w_all = w_all.sort_values(["Metadata_Time", "Metadata_Well"])
@@ -126,9 +135,12 @@ perm_tab.to_csv(results_dir / "permutation_null.csv", index=False)
 print(f"smallest attainable p = {1 / (NPERM + 1):.3f}")
 perm_tab.pivot(index="feature_set", columns="time", values="observed_ba").round(2)
 
-# In[4]:
+
+# In[ ]:
+
 
 perm_tab.pivot(index="feature_set", columns="time", values="p_perm").round(3)
+
 
 # ## Reading these results
 # * **HCI vs SYTOX, nuclei profile (1a): HCI is more accurate in every window**, by +0.09 (95% CI 0.05-0.12), +0.17 (0.14-0.20), +0.08 (0.05-0.11) and +0.04 (0.01-0.09) from the first to the last window (BH q <= 0.004 for the sign-flip test in all four). The advantage peaks at 6-16 h and shrinks late.

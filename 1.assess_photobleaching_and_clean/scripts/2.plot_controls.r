@@ -36,7 +36,7 @@ p <- (
         title = "Control (DMSO) wells: mean intensity over time",
         subtitle = sprintf("grey = wells (n = 4), red = mean, dashed = 0.5 SD crossing, blue dotted = SYTOX 0.1 SD cutoff (%.1f h)", sytox_cutoff)
     )
-    + theme_bw(base_size = 11)
+    + theme_bw(base_size = 14)
     + theme(strip.background = element_rect(fill = "grey92"))
 )
 ggsave(file.path(figures_dir, "control_intensity_over_time.png"), p, width = width, height = height, dpi = dpi)
@@ -44,7 +44,7 @@ ggsave(file.path(figures_dir, "control_intensity_over_time.png"), p, width = wid
 print(p)
 
 d <- phototoxicity_control_cell_counts
-base <- theme_bw(base_size = 11)
+base <- theme_bw(base_size = 14)
 a <- (
     ggplot(d, aes(hours_since_first_frame, n_cells, colour = Metadata_Well))
     + geom_vline(xintercept = sytox_cutoff, linetype = "dashed", colour = "grey40")
@@ -82,7 +82,7 @@ print(p)
 
 d <- cytotoxicity_control_sytox
 m <- d %>% group_by(compartment, hours_since_first_frame) %>% summarise(sytox_z = mean(sytox_z), .groups = "drop")
-base <- theme_bw(base_size = 11)
+base <- theme_bw(base_size = 14)
 width <- 9; height <- 3.8; dpi <- 600
 options(repr.plot.width = width, repr.plot.height = height, repr.plot.res = dpi)
 a <- (

@@ -15,6 +15,10 @@ sys.path.insert(0, str(root_dir))
 results_dir = root_dir / "3.predicting_cell_death_mode/results"
 pred = pd.read_parquet(results_dir / "well_predictions.parquet")
 design = pd.read_csv(results_dir / "well_design.csv")
+_CACHE = ['dynestyx_diagnostics.csv', 'dynestyx_draws.parquet', 'dynestyx_curves.csv', 'dynestyx_well_posteriors.csv', 'dynestyx_group_timing.csv', 'dynestyx_paired_timing.csv', 'dynestyx_process_noise.csv']
+if all((results_dir / f).is_file() for f in _CACHE):
+    print('Using cached 4.bayesian_response_curve_dynestyx results in', results_dir)
+    sys.exit(0)
 pred["p_true"] = np.select([pred.true == c for c in ("apoptosis", "control", "pyroptosis")], [pred.p_apoptosis, pred.p_control, pred.p_pyroptosis])
 treated = design.loc[design.treatment_class.isin(["apoptosis", "pyroptosis"]), ["Metadata_Well", "treatment_class"]].rename(columns={"Metadata_Well": "well"})
 sets = list(pred.feature_set.unique())

@@ -4,7 +4,7 @@
 # # 0. PCA
 # Calculate the scree out to the top 100 PCs and save all PC dimensions.
 # 
-# **Input.** `data/interim/well_level_feature_selected.parquet` (one row per well × timepoint), restricted to the active
+# **Input.** `data/interim/well_level_normalized.parquet` (one row per well × timepoint), restricted to the active
 # analysis window (`config/analysis_window.json`). Object-identifier features are dropped; nothing else is removed.
 # 
 # **Method.** Features are used as provided (already normalized upstream) and decomposed with a full PCA.
@@ -54,7 +54,7 @@ if USE_CACHE:
 if not USE_CACHE:
     wells = apply_window(pd.read_parquet(interim / "well_level_feature_selected.parquet"), window)
     manifest = pd.read_parquet(interim / "feature_manifest.parquet")
-    features = manifest.loc[~manifest["id_like"], "feature"].tolist()
+    features = [c for c in manifest.loc[~manifest["id_like"] & ~manifest["non_finite"], "feature"] if c in wells.columns]
     print(f"window {window['start_timepoint']}-{window['end_timepoint']} | rows {len(wells):,} | wells {wells.Metadata_Well.nunique()} | features {len(features)}")
     X = wells[features].to_numpy(dtype=float)
     assert np.isfinite(X).all()
@@ -88,7 +88,7 @@ else:
     (results_dir / "pca_params.json").write_text(json.dumps({
         "n_components": N_PCS, "n_features": len(features), "n_rows": len(wells),
         "window": {k: window[k] for k in ("start_timepoint", "end_timepoint")},
-        "scaling": "none (upstream normalized features)", "svd_solver": "full",
+        "scaling": "none (upstream feature-selected normalized features)", "svd_solver": "full",
         "excluded_identifier_features": manifest.loc[manifest.id_like, "feature"].tolist()}, indent=2))
     print("saved pca_scores.parquet", pcs.shape, "| pca_loadings.parquet", loadings.shape)
 

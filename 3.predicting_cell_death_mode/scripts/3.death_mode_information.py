@@ -6,10 +6,11 @@
 # * **What drives the call.** The elastic-net coefficients of a model fitted on all 28 wells at four timepoints (6, 12, 24, 48 h), summed by stain and by feature family. Coefficients are in standardized units and one fit is descriptive; nothing here is a test.
 # * **Reliability.** (i) Width of the well-level bootstrap interval on the accuracy curve; (ii) **dose generalization**: train on one dose of each class, test on the other dose (both directions).
 #   A method whose call depends on the dose seen in training is less reliable for a new experiment. DMSO has no dose, so its four wells are split into two fixed pairs (B2 + M3 vs F4 + M4) to give the same train/test structure.
-#
+# 
 # **Limit.** Each treated class occupies one plate column (column confound), so a "correct call" may partly be position. The first-timepoint accuracy in notebook 0 is the reference.
 
-# In[1]:
+# In[ ]:
+
 
 import os
 for v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
@@ -30,6 +31,10 @@ results_dir = root_dir / "3.predicting_cell_death_mode/results"
 pred = pd.read_parquet(results_dir / "well_predictions.parquet")
 design = pd.read_csv(results_dir / "well_design.csv")
 fs = pd.read_csv(results_dir / "feature_sets.csv")
+_CACHE = ['per_class_recall.csv', 'confusion_mean_probability.csv', 'per_class_recall_over_time.csv', 'per_class_probabilities_over_time.csv', 'coefficients.parquet', 'coefficient_share_by_channel.csv', 'top_features_12h.csv', 'dose_generalization.csv', 'window_accuracy_ci.csv']
+if all((results_dir / f).is_file() for f in _CACHE):
+    print('Using cached 3.death_mode_information results in', results_dir)
+    sys.exit(0)
 SETS = {s: g.feature.tolist() for s, g in fs.groupby("feature_set")}
 TRI = ["apoptosis", "control", "pyroptosis"]
 wells = design.Metadata_Well.tolist()
@@ -40,9 +45,11 @@ w_all = apply_window(pd.read_parquet(root_dir / "data/interim/well_level_feature
 _ALL_WINDOWS = {"0-6 h": (1, 36), "6-16 h": (37, 96), "16-32 h": (97, 192), "32-48 h": (193, 288)}
 WINDOWS = {k: (a, min(b, int(window["end_timepoint"]))) for k, (a, b) in _ALL_WINDOWS.items() if a <= int(window["end_timepoint"])}
 
+
 # ## Per-class probability of a correct call, and the confusion (mean predicted probability), by window
 
-# In[2]:
+# In[ ]:
+
 
 pred["window"] = pd.cut(pred.time, [0] + [b for _, b in WINDOWS.values()], labels=list(WINDOWS))
 recall = pred.groupby(["feature_set", "window", "true"], observed=True).frac_correct.mean().rename("p_correct").reset_index()
@@ -56,14 +63,18 @@ long.groupby(["feature_set", "time", "true", "predicted"]).p.mean().rename("mean
 print("probability of a correct call (chance 0.33):")
 recall.pivot_table(index=["feature_set", "true"], columns="window", values="p_correct", observed=True).round(2)
 
-# In[3]:
+
+# In[ ]:
+
 
 print("where the errors go, 6-16 h: rows = true class, columns = predicted")
 conf.loc[conf.window == "6-16 h"].pivot_table(index=["feature_set", "true"], columns="predicted", values="mean_probability", observed=True).round(2)
 
+
 # ## What drives the call: coefficient weight by stain and feature family (fit on all 28 wells)
 
-# In[4]:
+# In[ ]:
+
 
 GRID = [t for t in [37, 73, 145, 288] if t <= int(window["end_timepoint"])]
 def fit_coef(s, t):
@@ -85,16 +96,20 @@ nz = coefs.groupby(["feature_set", "time"]).apply(lambda g: (g.groupby("feature"
 print("features with a non-zero coefficient in at least one class:"); print(nz)
 share.loc[share.time == 73].pivot_table(index=["feature_set", "class"], columns="channel", values="share").round(2)
 
-# In[5]:
+
+# In[ ]:
+
 
 top = (coefs.loc[(coefs.time == 73) & coefs.feature_set.isin(["hci_nuclei", "sytox_nuclei"])].sort_values("abs_coef", ascending=False)
        .groupby(["feature_set", "class"]).head(5)[["feature_set", "class", "feature", "coef"]])
 top.to_csv(results_dir / "top_features_12h.csv", index=False)
 top.round(2).reset_index(drop=True)
 
+
 # ## Reliability (1): dose generalization (train on one dose, test on the other)
 
-# In[6]:
+# In[ ]:
+
 
 dose_label = design.apply(lambda r: ("high" if r.dose == design.loc[design.treatment == r.treatment, "dose"].max() else "low")
                           if r.treatment_class != "control" else ("low" if r.Metadata_Well in ("B2", "M3") else "high"), axis=1).to_numpy()
@@ -117,9 +132,11 @@ dose.to_csv(results_dir / "dose_generalization.csv", index=False)
 dose["window"] = pd.cut(dose.time, [0] + [b for _, b in WINDOWS.values()], labels=list(WINDOWS))
 dose.groupby(["feature_set", "window"], observed=True).balanced_accuracy.mean().unstack("window").round(2)
 
+
 # ## Reliability (2): width of the well-level bootstrap interval on the accuracy curve, by window
 
-# In[7]:
+# In[ ]:
+
 
 rng = np.random.default_rng(42)
 B = 2000
@@ -136,6 +153,7 @@ for s in SETS:
 ci = pd.DataFrame(rows); ci["ci_width"] = ci.ci_high - ci.ci_low
 ci.to_csv(results_dir / "window_accuracy_ci.csv", index=False)
 ci.pivot(index="feature_set", columns="window", values="ci_width").round(2)
+
 
 # ## Reading these results
 # * **Which death modes are recognized.** At 6-16 h the HCI nuclei profile calls apoptosis 0.97, pyroptosis 0.91 and control 0.81 correctly; the SYTOX nuclei profile 0.77, 0.74 and 0.67; SYTOX intensity 0.52, 0.45 and 0.40, i.e. barely above chance (0.33) for pyroptosis and control. By 32-48 h SYTOX intensity reaches 0.83 (apoptosis), 0.90 (pyroptosis) and 0.74 (control).

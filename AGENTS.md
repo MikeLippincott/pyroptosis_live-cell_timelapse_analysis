@@ -254,6 +254,8 @@ Plot R code in a separate notebook cell or script, rather than embedding it in P
 
 Save figures as PNG only, at 600 dpi. Do not write PDF, SVG, or other figure formats.
 
+Use large, legible text in every figure: set `base_size = 14` in `theme_bw()` for standard plots (`base_size = 13` for dense multi-facet grids) and keep in-plot `geom_text`/`geom_label` annotations at `size >= 3.0`–`3.6`.
+
 R notebooks are laid out as imports, then data loading, then plotting. Plot cells only draw: any reshaping stays minimal and the data frames come from the loading cell.
 
 Write each ggplot2 figure in this format: set `width`, `height` and `dpi` on one line first, pass the same values to the notebook's inline plot device with `options(repr.plot.width = width, repr.plot.height = height, repr.plot.res = dpi)` on the next line, build the plot inside parentheses with one layer per line and the `+` at the start of each line, then `ggsave` with those variables, then `print`:
@@ -273,7 +275,7 @@ p <- (
         title = "Control (DMSO) wells: mean intensity over time",
         subtitle = "grey = individual wells (n = 4), red = mean, dashed = sustained threshold crossing (0.5 SD, 1 h)"
     )
-    + theme_bw(base_size = 11)
+    + theme_bw(base_size = 14)
     + theme(strip.background = element_rect(fill = "grey92"))
 )
 ggsave(file.path(figures_dir, "control_intensity_over_time.png"), p, width = width, height = height, dpi = dpi)

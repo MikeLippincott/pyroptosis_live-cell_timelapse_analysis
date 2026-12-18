@@ -1,8 +1,3 @@
-# # Plot notebook 7: hierarchical response curves
-# ggplot2 figures from the tables saved by `7.hierarchical_response_curves`. Nothing is computed here. The onset-difference plot marks comparisons that passed the gate in `hierarchical_fit_gate.csv`.
-
-# ## Imports
-
 suppressPackageStartupMessages({ library(ggplot2); library(dplyr) })
 find_root <- function(d = getwd()) {
   while (!file.exists(file.path(d, "pyproject.toml"))) { p <- dirname(d); if (p == d) stop("repo root not found"); d <- p }
@@ -13,14 +8,9 @@ results_dir <- file.path(root_dir, "3.predicting_cell_death_mode", "results")
 figures_dir <- file.path(root_dir, "3.predicting_cell_death_mode", "figures")
 dir.create(figures_dir, showWarnings = FALSE)
 
-# ## Load data
-
 hierarchical_ppc_curves <- read.csv(file.path(results_dir, "hierarchical_ppc_curves.csv"))
 hierarchical_hci_minus_sytox <- read.csv(file.path(results_dir, "hierarchical_hci_minus_sytox.csv"))
 hierarchical_fit_gate <- read.csv(file.path(results_dir, "hierarchical_fit_gate.csv"))
-
-# ## Posterior predictive check
-# Points are the scaled observed feature, lines the posterior-median curve of each well, for the white-noise model. The gate result per panel is in `hierarchical_fit_gate.csv`; panels that failed it (for example NucleoLive and the SYTOX LowerQuartile fit) should not be read for timing.
 
 width <- 14; height <- 9; dpi <- 600
 options(repr.plot.width = width, repr.plot.height = height, repr.plot.res = dpi)
@@ -38,15 +28,12 @@ p <- (
         title = "Hierarchical logistic fits to raw well features",
         subtitle = "points = observed, lines = posterior-median curve per well; 12 wells per class"
     )
-    + theme_bw(base_size = 11)
+    + theme_bw(base_size = 14)
     + theme(strip.background = element_rect(fill = "grey92"), legend.position = "bottom")
 )
 ggsave(file.path(figures_dir, "hierarchical_fits.png"), p, width = width, height = height, dpi = dpi)
 
 print(p)
-
-# ## HCI minus SYTOX onset
-# Median and 95% credible interval of the class-mean onset difference (hours). Negative means the HCI stain moves earlier. Hollow points did not pass the gate on both stains.
 
 width <- 12; height <- 6; dpi <- 600
 options(repr.plot.width = width, repr.plot.height = height, repr.plot.res = dpi)
@@ -64,7 +51,7 @@ p <- (
         title = "Hierarchical onset difference, HCI vs SYTOX",
         subtitle = "intervals describe the fitted curves of 12 wells on one plate, not a population"
     )
-    + theme_bw(base_size = 11)
+    + theme_bw(base_size = 14)
     + theme(strip.background = element_rect(fill = "grey92"), legend.position = "bottom")
 )
 ggsave(file.path(figures_dir, "hierarchical_onset_difference.png"), p, width = width, height = height, dpi = dpi)

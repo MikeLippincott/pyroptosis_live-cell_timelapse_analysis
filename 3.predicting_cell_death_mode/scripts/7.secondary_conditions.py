@@ -18,14 +18,15 @@ results_dir = module / "results"
 w = apply_window(load_wells(root_dir), load_window(root_dir))
 meta = pd.read_parquet(root_dir / "data/interim/well_metadata.parquet")
 fs = pd.read_csv(results_dir / "feature_sets.csv")
+_CACHE = ['secondary_condition_predictions.parquet', 'secondary_condition_summary.csv']
+if all((results_dir / f).is_file() for f in _CACHE):
+    print('Using cached 7.secondary_conditions results in', results_dir)
+    sys.exit(0)
 SETS = {s: g.feature.tolist() for s, g in fs.groupby("feature_set")}
 
 TRI = ["apoptosis", "control", "pyroptosis"]
 prim = w.loc[w.role.eq("primary") & w.treatment_class.isin(TRI)]
 sec = w.loc[w.role == "secondary"]
-if sec.empty:
-    print("No secondary wells; skipping.")
-    sys.exit(0)
 p_wells = sorted(prim.Metadata_Well.unique())
 s_wells = sorted(sec.Metadata_Well.unique())
 y_p = prim.drop_duplicates("Metadata_Well").set_index("Metadata_Well").loc[p_wells, "treatment_class"].map({c: i for i, c in enumerate(TRI)}).to_numpy()

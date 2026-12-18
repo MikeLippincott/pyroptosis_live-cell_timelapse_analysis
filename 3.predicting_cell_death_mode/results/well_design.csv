@@ -1,17 +1,29 @@
-Metadata_Well,treatment_class,condition,dose,dose_unit,plate_row,plate_col
-B2,control,DMSO,0.15,%,2,2
-F4,control,DMSO,0.15,%,6,4
-G3,pyroptosis,Nigericin+LPS 5 uM,5.0,uM,7,3
-H3,pyroptosis,Nigericin+LPS 5 uM,5.0,uM,8,3
-I2,apoptosis,Staurosporine 1 uM,1.0,uM,9,2
-I3,pyroptosis,Nigericin+LPS 5 uM,5.0,uM,9,3
-J2,apoptosis,Staurosporine 1 uM,1.0,uM,10,2
-J3,pyroptosis,Nigericin+LPS 3 uM,3.0,uM,10,3
-K2,apoptosis,Staurosporine 1 uM,1.0,uM,11,2
-K3,pyroptosis,Nigericin+LPS 3 uM,3.0,uM,11,3
-L2,apoptosis,Staurosporine 0.1 uM,0.1,uM,12,2
-L3,pyroptosis,Nigericin+LPS 3 uM,3.0,uM,12,3
-M2,apoptosis,Staurosporine 0.1 uM,0.1,uM,13,2
-M3,control,DMSO,0.15,%,13,3
-M4,control,DMSO,0.15,%,13,4
-N2,apoptosis,Staurosporine 0.1 uM,0.1,uM,14,2
+Metadata_Well,treatment_class,treatment,condition,dose,dose_unit,plate_row,plate_col
+B2,control,DMSO,DMSO,0.15,%,2,2
+B3,apoptosis,Thapsigargin,Thapsigargin 1 uM,1.0,uM,2,3
+B4,pyroptosis,Flagellin,Flagellin 1 uM,1.0,uM,2,4
+C3,apoptosis,Thapsigargin,Thapsigargin 1 uM,1.0,uM,3,3
+C4,pyroptosis,Flagellin,Flagellin 0.1 uM,0.1,uM,3,4
+D3,apoptosis,Thapsigargin,Thapsigargin 0.1 uM,0.1,uM,4,3
+D4,pyroptosis,Flagellin,Flagellin 0.1 uM,0.1,uM,4,4
+E3,apoptosis,Thapsigargin,Thapsigargin 0.1 uM,0.1,uM,5,3
+E4,pyroptosis,Flagellin,Flagellin 0.1 uM,0.1,uM,5,4
+F3,apoptosis,Thapsigargin,Thapsigargin 0.1 uM,0.1,uM,6,3
+F4,control,DMSO,DMSO,0.15,%,6,4
+G3,pyroptosis,Nigericin+LPS,Nigericin+LPS 5 uM,5.0,uM,7,3
+H3,pyroptosis,Nigericin+LPS,Nigericin+LPS 5 uM,5.0,uM,8,3
+I2,apoptosis,Staurosporine,Staurosporine 1 uM,1.0,uM,9,2
+I3,pyroptosis,Nigericin+LPS,Nigericin+LPS 5 uM,5.0,uM,9,3
+J2,apoptosis,Staurosporine,Staurosporine 1 uM,1.0,uM,10,2
+J3,pyroptosis,Nigericin+LPS,Nigericin+LPS 3 uM,3.0,uM,10,3
+K2,apoptosis,Staurosporine,Staurosporine 1 uM,1.0,uM,11,2
+K3,pyroptosis,Nigericin+LPS,Nigericin+LPS 3 uM,3.0,uM,11,3
+L2,apoptosis,Staurosporine,Staurosporine 0.1 uM,0.1,uM,12,2
+L3,pyroptosis,Nigericin+LPS,Nigericin+LPS 3 uM,3.0,uM,12,3
+M2,apoptosis,Staurosporine,Staurosporine 0.1 uM,0.1,uM,13,2
+M3,control,DMSO,DMSO,0.15,%,13,3
+M4,control,DMSO,DMSO,0.15,%,13,4
+N2,apoptosis,Staurosporine,Staurosporine 0.1 uM,0.1,uM,14,2
+N3,pyroptosis,Flagellin,Flagellin 1 uM,1.0,uM,14,3
+O2,apoptosis,Thapsigargin,Thapsigargin 1 uM,1.0,uM,15,2
+O3,pyroptosis,Flagellin,Flagellin 1 uM,1.0,uM,15,3

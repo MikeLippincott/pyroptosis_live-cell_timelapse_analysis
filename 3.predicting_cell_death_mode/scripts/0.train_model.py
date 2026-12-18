@@ -5,11 +5,11 @@
 # - Apoptotic
 # - Pyroptotic
 # - Control
-#
+# 
 # By comparing the use of HCI (ChromaLive) against the use of single-marker live-dead assay like SYTOX.
-#
+# 
 # The null hypothesis is that there is no difference between the use of HCI (ChromaLive) and single-marker live-dead assays like SYTOX in determining the cell death mode of a well's profile.
-#
+# 
 # I have a few questions that I want to answer here:
 # 1. Is there a significant difference between the use of HCI (ChromaLive) and single-marker live-dead assays like SYTOX in determining the cell death mode of a well's profile?
 #     a. using image-based profiles for both HCI (ChromaLive) and single-marker live-dead assays like SYTOX features of the nucleus essentially
@@ -27,7 +27,7 @@
 # * **Validation.** Whole wells are held out (3 folds, 10 repeats, stratified by class). The *same* fold assignments are used for every feature set and timepoint, so methods are compared on identical splits.
 #   Fitting (imputation, scaling, penalty) uses training wells only.
 # * **Feature sets** (Nuclei compartment only; the manifest's `channel` says which stain a feature comes from):
-#
+# 
 #   | Set | Contents | Question |
 #   |---|---|---|
 #   | `hci_nuclei` | all Nuclei features of CL488, CL640 and NucleoLive + Nuclei AreaShape | 1a |
@@ -36,13 +36,14 @@
 #   | `sytox_intensity` | Nuclei Intensity-category features of SYTOX Green | 1b, 1d |
 #   | `nucleolive_nuclei` | all Nuclei features of NucleoLive + Nuclei AreaShape | 1c |
 #   | `nucleolive_intensity` | Nuclei Intensity-category features of NucleoLive | 1d |
-#
+# 
 #   Nuclei AreaShape is identical in every `*_nuclei` set, so it cannot explain a difference between methods. The HCI sets contain three stains and SYTOX one, so HCI also has more features;
 #   `nucleolive_*` vs `sytox_*` (1c, 1d) is the one-stain-against-one-stain comparison.
 # * **Reference models.** A model using only the well's plate position (row and column) shows what position alone gives. At the first timepoint drugs cannot have acted, so any accuracy above chance there is position, density or staining offset and not a death mode.
 # * **Chance** for a three-class balanced accuracy is 1/3.
 
-# In[1]:
+# In[ ]:
+
 
 import os
 for v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
@@ -62,29 +63,35 @@ from utils.profiles import apply_window, load_window
 module = root_dir / "3.predicting_cell_death_mode"
 results_dir = module / "results"
 results_dir.mkdir(exist_ok=True)
+_CACHE = ['feature_sets.csv', 'well_design.csv', 'reference_position_models.csv', 'well_predictions.parquet', 'balanced_accuracy_over_time.csv']
+if all((results_dir / f).is_file() for f in _CACHE):
+    print('Using cached 0.train_model results in', results_dir)
+    sys.exit(0)
 window = load_window(root_dir)
 w = apply_window(load_wells(root_dir), window)
 man = pd.read_parquet(root_dir / "data/interim/feature_manifest.parquet")
-man = man.loc[~man.id_like]
+man = man.loc[~man.id_like & ~man.non_finite & man.feature.isin(w.columns)]
 meta = pd.read_parquet(root_dir / "data/interim/well_metadata.parquet")
 print("analysis window:", window)
 
+
 # ## Feature sets
 
-# In[2]:
+# In[ ]:
+
 
 HCI_CHANNELS = ["CL488", "CL640", "NucleoLive"]
-nuc = man.loc[man.compartment == "Nuclei"]
-
-def pick(channels, intensity_only):
+def pick(channels, intensity_only, compartment="Nuclei"):
+    sub = man.loc[man.compartment == compartment]
     if intensity_only:
-        sel = nuc.loc[nuc.channel.isin(channels) & (nuc.category == "Intensity")]
+        sel = sub.loc[sub.channel.isin(channels) & (sub.category == "Intensity")]
     else:
-        sel = nuc.loc[nuc.channel.isin(channels) | (nuc.category == "AreaShape")]
+        sel = sub.loc[sub.channel.isin(channels) | (sub.category == "AreaShape")]
     return sel.feature.tolist()
 
 SETS = {
     "hci_nuclei": pick(HCI_CHANNELS, False), "sytox_nuclei": pick(["SYTOXGreen"], False),
+    "hci_cells": pick(HCI_CHANNELS, False, "Cells"), "sytox_cells": pick(["SYTOXGreen"], False, "Cells"),
     "hci_intensity": pick(HCI_CHANNELS, True), "sytox_intensity": pick(["SYTOXGreen"], True),
     "nucleolive_nuclei": pick(["NucleoLive"], False), "nucleolive_intensity": pick(["NucleoLive"], True),
 }
@@ -97,9 +104,11 @@ membership = pd.DataFrame([(s, f) for s, fs in SETS.items() for f in fs], column
 membership.to_csv(results_dir / "feature_sets.csv", index=False)
 pd.Series({s: len(f) for s, f in SETS.items()}, name="n_features").to_frame()
 
+
 # ## Wells, labels, and the plate positions of the three classes
 
-# In[3]:
+# In[ ]:
+
 
 TRI = ["apoptosis", "control", "pyroptosis"]
 d = w.loc[w.role.eq("primary") & w.treatment_class.isin(TRI)]
@@ -112,9 +121,11 @@ assert d.groupby("Metadata_Time").Metadata_Well.nunique().eq(len(wells)).all(), 
 print(design.groupby(["treatment_class", "plate_col"]).size().unstack(fill_value=0))
 print("wells per class:", dict(zip(TRI, np.bincount(y))))
 
+
 # ## Reference models that use position only
 
-# In[4]:
+# In[ ]:
+
 
 pos = design[["plate_row", "plate_col"]].to_numpy(float)
 refs = []
@@ -125,10 +136,12 @@ refs = pd.DataFrame(refs)
 refs.to_csv(results_dir / "reference_position_models.csv", index=False)
 refs
 
+
 # ## Train every feature set at every timepoint (whole-well hold-out, 3 folds x 10 repeats)
 # For each well the notebook stores the fraction of repeats in which it was classified correctly and its mean out-of-fold probability for each class.
 
-# In[5]:
+# In[ ]:
+
 
 times = sorted(d.Metadata_Time.unique())
 by_time = {t: g.sort_values("Metadata_Well").set_index("Metadata_Well").loc[wells] for t, g in d.groupby("Metadata_Time")}
@@ -147,15 +160,18 @@ pred = pd.concat(rows, ignore_index=True)
 pred.to_parquet(results_dir / "well_predictions.parquet")
 print(f"{len(pred):,} well x timepoint x set rows; non-converged fits: {pred.groupby(['feature_set','time']).n_nonconverged_fits.first().sum():,} of {len(jobs) * folds.size:,}")
 
+
 # ## Balanced accuracy by feature set and part of the run
 
-# In[6]:
+# In[ ]:
+
 
 ba = pred.groupby(["feature_set", "time", "true"]).frac_correct.mean().groupby(["feature_set", "time"]).mean().rename("balanced_accuracy").reset_index()
 ba.to_csv(results_dir / "balanced_accuracy_over_time.csv", index=False)
 ba["part"] = pd.cut(ba.time, [0, 36, 96, 192, 288], labels=["0-6 h", "6-16 h", "16-32 h", "32-48 h"])
 print("t = 1 (before drugs can act):"); print(ba.loc[ba.time == 1].set_index("feature_set").balanced_accuracy.round(2).to_dict())
 ba.groupby(["feature_set", "part"], observed=True).balanced_accuracy.mean().unstack("part").round(2)
+
 
 # ## Reading these results
 # * **Every feature set is above chance by 6-16 h, and the nuclear profiles reach 0.90-0.94 by the last window.** Balanced accuracy (chance 0.33) by window 0-6 / 6-16 / 16-32 / 32-48 h: HCI nuclei 0.68 / 0.90 / 0.96 / 0.94; SYTOX nuclei 0.60 / 0.73 / 0.88 / 0.90; HCI intensity 0.71 / 0.80 / 0.86 / 0.86; SYTOX intensity 0.44 / 0.46 / 0.69 / 0.82; NucleoLive nuclei 0.66 / 0.88 / 0.80 / 0.91; NucleoLive intensity 0.55 / 0.67 / 0.62 / 0.67.

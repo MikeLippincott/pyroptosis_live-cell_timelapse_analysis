@@ -8,15 +8,18 @@ module_dir <- file.path(root_dir, "2.EDA")
 figures_dir <- file.path(module_dir, "figures")
 dir.create(figures_dir, showWarnings = FALSE, recursive = TRUE)
 
-win <- fromJSON(file.path(root_dir, "config/analysis_window.json"))
+win_path <- file.path(root_dir, "config/analysis_window.json")
+if (!file.exists(win_path)) stop("config/analysis_window.json not found")
+win <- fromJSON(win_path)
 channels <- c("CL488", "CL640", "NucleoLive", "SYTOXGreen")
 compartments <- c("Cells", "Nuclei")
 cols <- as.vector(outer(compartments, channels, function(comp, ch) paste0(comp, "_Intensity_MeanIntensity_", ch)))
 
 subpath <- "live_cell_timelapse_pyroptosis_project_data/processed_data/12.aggregate_profiles/plate_2/aggregate_profiles_from_normalized.parquet"
-prov <- fromJSON(file.path(root_dir, "data/interim/provenance.json"))
+prov_path <- file.path(root_dir, "data/interim/provenance.json")
+prov <- if (file.exists(prov_path)) fromJSON(prov_path) else NULL
 candidates <- c(
-  file.path(dirname(prov$source_file), "aggregate_profiles_from_normalized.parquet"),
+  if (!is.null(prov$source_file)) file.path(dirname(prov$source_file), "aggregate_profiles_from_normalized.parquet"),
   file.path(root_dir, "data/12.aggregate_profiles/plate_2/aggregate_profiles_from_normalized.parquet"),
   file.path(path.expand("~"), "mnt/bandicoot", subpath),
   file.path(path.expand("~"), "bandicoot", subpath),
@@ -71,7 +74,7 @@ p <- (
         title = "Cell and nuclei mean intensity over time, by cell death mode",
         subtitle = "thin = wells (apoptosis 12, pyroptosis 12, control 4), thick = class mean"
     )
-    + theme_bw(base_size = 11)
+    + theme_bw(base_size = 14)
     + theme(strip.background = element_rect(fill = "grey92"), legend.position = "bottom")
 )
 ggsave(file.path(figures_dir, "feature_over_time.png"), p, width = width, height = height, dpi = dpi)

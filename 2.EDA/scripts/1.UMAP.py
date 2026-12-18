@@ -2,7 +2,7 @@
 # coding: utf-8
 
 # # 1. UMAP
-# Calculate the UMAP embedding on all normalized features and save the coordinates.
+# Calculate the UMAP embedding on all feature-selected features and save the coordinates.
 # 
 # UMAP is run directly on the upstream-normalized feature-selected profiles (same window and features as notebook 0), one point per
 # **well × timepoint**. UMAP is for *looking*: distances and cluster sizes in it are not quantitative.
@@ -36,7 +36,7 @@ if USE_CACHE:
 else:
     wells = apply_window(pd.read_parquet(interim / "well_level_feature_selected.parquet"), load_window(root_dir))
     manifest = pd.read_parquet(interim / "feature_manifest.parquet")
-    features = manifest.loc[~manifest["id_like"], "feature"].tolist()
+    features = [c for c in manifest.loc[~manifest["id_like"] & ~manifest["non_finite"], "feature"] if c in wells.columns]
     X = wells[features].to_numpy(dtype=float)
     assert np.isfinite(X).all()
     print(f"points {len(wells):,} | features {len(features)}")
@@ -55,7 +55,7 @@ else:
     out["UMAP1"], out["UMAP2"] = emb[:, 0], emb[:, 1]
     out.to_parquet(results_dir / "umap_coordinates.parquet", index=False)
     (results_dir / "umap_params.json").write_text(json.dumps({
-        "input": f"all {len(features)} normalized features from well_level_feature_selected.parquet",
+        "input": f"all {len(features)} feature-selected features from well_level_feature_selected.parquet",
         "n_neighbors": N_NEIGHBORS, "min_dist": MIN_DIST,
         "metric": "euclidean", "random_state": SEED, "umap_version": umap.__version__
     }, indent=2))

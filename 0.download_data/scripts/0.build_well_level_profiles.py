@@ -9,18 +9,19 @@
 # 
 # **Unit of analysis.** The well. FOVs are technical replicates inside a well, so they are averaged rather than
 # counted as extra samples. The plate is a single experiment, so there are no biological replicates beyond the
-# 3-6 wells per treatment.
+# 4-6 wells per treatment.
 # 
-# **Inputs.** `aggregate_profiles_from_feature_selected.parquet` (1,206 features), read from the NAS
-# (`bandicoot`), with the local copy in `data/` as a fallback. Raw data are never modified.
+# **Inputs.** `aggregate_profiles_from_normalized.parquet` (copied untouched from the NAS `bandicoot` into
+# `data/12.aggregate_profiles/plate_2/`, along with `aggregate_profiles_from_feature_selected.parquet`). Raw data are never modified.
 # 
 # **Outputs** (all in `data/interim/`, which is not tracked by Git):
-# `well_level_feature_selected.parquet`, `well_metadata.parquet`, `feature_manifest.parquet`, `provenance.json`.
+# `well_level_normalized.parquet`, `well_metadata.parquet`, `feature_manifest.parquet`, `provenance.json`.
 
-# In[1]:
+# In[ ]:
 
 
 import json
+import shutil
 import sys
 import platform
 from pathlib import Path
@@ -35,13 +36,24 @@ data_dir = nas_path_check(root_dir, nas_name="bandicoot")
 sys.path.insert(0, str(root_dir))
 
 from utils.profiles import (
+    PROFILE_FILES,
+    PROJECT_SUBPATH,
     aggregate_fov_to_well,
     describe_features,
     label_treatments,
     profile_path,
 )
 
-source = profile_path("feature_selected", root_dir, data_dir)
+raw_local_dir = root_dir / "data" / "12.aggregate_profiles" / "plate_2"
+raw_local_dir.mkdir(parents=True, exist_ok=True)
+for kind, fname in PROFILE_FILES.items():
+    nas_file = Path(data_dir) / PROJECT_SUBPATH / fname
+    local_file = raw_local_dir / fname
+    if nas_file.is_file() and (not local_file.is_file() or local_file.stat().st_size != nas_file.stat().st_size):
+        print(f"copying {kind}: {nas_file} -> {local_file}")
+        shutil.copy2(nas_file, local_file)
+
+source = profile_path("normalized", root_dir, data_dir)
 interim = root_dir / "data" / "interim"
 interim.mkdir(parents=True, exist_ok=True)
 print("reading:", source)
@@ -49,7 +61,7 @@ print("reading:", source)
 
 # ## 1. Inspect the source file before changing anything
 
-# In[2]:
+# In[ ]:
 
 
 fov = pd.read_parquet(source)
@@ -72,7 +84,7 @@ checks = {
 pd.Series(checks)
 
 
-# In[3]:
+# In[ ]:
 
 
 # Which well x FOV combinations are incomplete, and is any timepoint missing?
@@ -87,7 +99,7 @@ print("\nwells with missing timepoints:", {w: sorted(m) for w, m in per_well_tim
 # Treatment identity is the only label available (no orthogonal LDH/IL-1β assay), so classes below are
 # *treatment-associated*, not confirmed death modes. Class assignment follows `ANALYSIS_PLAN.md` §3.1.
 
-# In[4]:
+# In[ ]:
 
 
 meta_cols = [c for c in fov.columns if c.startswith("Metadata_Inducer") or c.startswith("Metadata_Inhibitor")]
@@ -102,7 +114,7 @@ cols = ["Metadata_Well", "treatment", "dose", "dose_unit", "condition", "treatme
 well_meta[cols].sort_values(["role", "treatment", "dose", "Metadata_Well"]).reset_index(drop=True)
 
 
-# In[5]:
+# In[ ]:
 
 
 well_meta.groupby(["role", "treatment_class", "treatment"]).agg(
@@ -114,7 +126,7 @@ well_meta.groupby(["role", "treatment_class", "treatment"]).agg(
 # Unweighted mean of the FOV-level profiles. A cell-count-weighted mean would assume the upstream aggregation
 # was a mean, which the file does not record. `n_fov` and `n_cells` are kept so this step stays auditable.
 
-# In[6]:
+# In[ ]:
 
 
 wells = aggregate_fov_to_well(fov, feature_cols)
@@ -132,21 +144,36 @@ print("n_fov per row:", wells["n_fov"].value_counts().to_dict())
 
 # ## 4. Feature manifest
 # Compartment, category and stain are read from each feature's name. Nothing is inferred from values.
-# `in_hci` / `in_sytox` define the modality sets used in module 4; object-identifier features are excluded.
+# `in_hci` / `in_sytox` define the modality sets used in module 3; object-identifier features are excluded.
 
-# In[7]:
+# In[ ]:
 
 
 manifest = describe_features(feature_cols)
-print(manifest.groupby(["family", "in_hci", "in_sytox", "id_like"]).size().rename("features").to_string())
+manifest["non_finite"] = ~np.isfinite(wells[manifest["feature"]].to_numpy(dtype=float)).all(axis=0)
+print(manifest.groupby(["family", "in_hci", "in_sytox", "id_like", "non_finite"]).size().rename("features").to_string())
 print("\nSYTOX features by compartment:\n", manifest.loc[manifest.in_sytox].groupby("compartment").size().to_string())
 print("\nexcluded as identifiers:", manifest.loc[manifest.id_like, "feature"].tolist())
+print("excluded as non-finite:", manifest.loc[manifest.non_finite, "feature"].tolist())
 
 
-# In[8]:
+# In[ ]:
 
 
-wells.to_parquet(interim / "well_level_feature_selected.parquet", index=False)
+wells.to_parquet(interim / "well_level_normalized.parquet", index=False)
+
+fs_source = profile_path("feature_selected", root_dir, data_dir)
+fs_fov = pd.read_parquet(fs_source)
+fs_fov["Metadata_Time"] = fs_fov["Metadata_Time"].astype(int)
+fs_feature_cols = [c for c in fs_fov.columns if not c.startswith("Metadata_")]
+fs_wells = aggregate_fov_to_well(fs_fov, fs_feature_cols).merge(
+    well_meta[["Metadata_Well", "treatment", "dose", "dose_unit", "condition", "treatment_class", "role",
+               "row_letter", "plate_col", "plate_row"]],
+    on="Metadata_Well", how="left",
+)
+assert len(fs_wells) == expected_rows, (len(fs_wells), expected_rows)
+fs_wells.to_parquet(interim / "well_level_feature_selected.parquet", index=False)
+
 well_meta.to_parquet(interim / "well_metadata.parquet", index=False)
 manifest.to_parquet(interim / "feature_manifest.parquet", index=False)
 provenance = {

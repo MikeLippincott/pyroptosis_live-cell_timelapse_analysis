@@ -36,6 +36,10 @@ from utils.profiles import MINUTES_PER_TIMEPOINT
 
 results_dir = root_dir / "3.predicting_cell_death_mode/results"
 pred = pd.read_parquet(results_dir / "well_predictions.parquet")
+_CACHE = ['ode_fit_observed.csv', 'ode_fit_bootstrap.parquet', 'ode_fit_summary.csv', 'ode_timing_differences.csv']
+if all((results_dir / f).is_file() for f in _CACHE):
+    print('Using cached 1.response_curve_ode results in', results_dir)
+    sys.exit(0)
 TRI = ["apoptosis", "control", "pyroptosis"]
 sets = list(pred.feature_set.unique())
 times = np.sort(pred.time.unique())
