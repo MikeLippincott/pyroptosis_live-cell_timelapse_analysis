@@ -143,16 +143,23 @@ crossings.pivot(index="channel", columns="threshold_sd", values="crossing_timepo
 
 
 primary = crossings.loc[crossings.threshold_sd == PRIMARY_THRESHOLD].set_index("channel")
-earliest = primary["crossing_timepoint"].dropna()
-recommended_end = int(earliest.min() - 1) if len(earliest) else int(long["Metadata_Time"].max())
+sytox_01 = crossings.loc[(crossings.channel == "SYTOXGreen") & (crossings.threshold_sd == 0.1), "crossing_timepoint"].dropna()
+recommended_end = int(sytox_01.iloc[0] - 1) if len(sytox_01) else int(long["Metadata_Time"].max())
+active_window = {
+    "start_timepoint": 1,
+    "end_timepoint": recommended_end,
+    "minutes_per_timepoint": MINUTES_PER_TIMEPOINT,
+    "note": f"Active analysis window set by 1.assess_photobleaching_and_clean/0.assess_photobleaching (strictly prior to SYTOXGreen 0.1 SD sustained crossing at timepoint {recommended_end + 1}). Read by every downstream module through utils.profiles.load_window.",
+}
+(root_dir / "config" / "analysis_window.json").write_text(json.dumps(active_window, indent=2) + "\n")
 recommendation = {
-    "status": "descriptive recommendation only. config/analysis_window.json is NOT changed by this notebook",
-    "rule": f"end = (earliest sustained threshold crossing at {PRIMARY_THRESHOLD} SD, {PERSIST} consecutive timepoints) - 1",
+    "status": "config/analysis_window.json updated to end_timepoint = recommended_end_timepoint",
+    "rule": f"end = (SYTOXGreen sustained threshold crossing at 0.1 SD, {PERSIST} consecutive timepoints) - 1",
     "baseline_timepoints": BASELINE_TP,
     "per_channel_crossing_timepoint": {ch: (None if pd.isna(v) else int(v)) for ch, v in primary["crossing_timepoint"].items()},
     "recommended_start_timepoint": 1,
     "recommended_end_timepoint": recommended_end,
-    "active_window": {k: window[k] for k in ("start_timepoint", "end_timepoint")},
+    "active_window": {"start_timepoint": 1, "end_timepoint": recommended_end},
     "limitations": ["z-scored units, not raw intensity", "n = 4 control wells, one plate",
                     "drift in DMSO wells mixes imaging effects with proliferation and dye kinetics",
                     "no un-imaged reference well"],

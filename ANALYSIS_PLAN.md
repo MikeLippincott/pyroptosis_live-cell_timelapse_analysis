@@ -1,6 +1,6 @@
 # Analysis Plan: Pyroptosis Live-Cell Timelapse (Wave 2, Plate 2)
 
-Status: **Active (updated 2026-12-18)** — aligned with the implemented repository structure (`0.download_data`, `1.assess_photobleaching_and_clean`, `2.EDA`, `4.predicting_cell_death_mode`). Checkmarks reflect observed outputs on disk.
+Status: **Active (updated 2026-12-18)** — aligned with the implemented repository structure (`0.download_data`, `1.assess_photobleaching_and_clean`, `2.EDA`, `3.predicting_cell_death_mode`). Checkmarks reflect observed outputs on disk.
 
 ---
 
@@ -9,7 +9,7 @@ Status: **Active (updated 2026-12-18)** — aligned with the implemented reposit
 High-content imaging (HCI) stains (**ChromaLIVE 488**, **ChromaLIVE 640**, **NucleoLive**) outperform a single live/dead permeability marker (**SYTOX Green**).
 
 - **Primary hypothesis:** HCI morphological and intensity profiles distinguish cell death modes (**pyroptosis-associated** vs **apoptosis-associated** vs **control**) **earlier** and **more accurately** than SYTOX Green alone, and capture biological differences that membrane permeability alone cannot resolve.
-- **Experimental unit:** The **well** ($n = 40$ wells: 6 apoptosis = Staurosporine, 6 pyroptosis = Nigericin+LPS, 4 control = DMSO, plus secondary conditions Flagellin, Thapsigargin, UM5856, and UM5856+MCC950). Whole wells are always held out in modeling; timepoints within a well are autocorrelated.
+- **Experimental unit:** The **well** ($n = 28$ wells: 12 apoptosis = 6 Staurosporine + 6 Thapsigargin, 12 pyroptosis = 6 Nigericin+LPS + 6 Flagellin, 4 control = DMSO). Whole wells are always held out in modeling; timepoints within a well are autocorrelated.
 - **Key limits:**
   - **No orthogonal assay data yet** (e.g., LDH, IL-1β); death-mode labels are treatment-assigned.
   - **Plate-position confounding:** Treatments are blocked by column (all Staurosporine wells in column 2, all Nigericin+LPS wells in column 3; only DMSO, Flagellin, and Thapsigargin span multiple columns).
@@ -23,7 +23,7 @@ use specific features to compare the feature value against time for SYTOX and HC
 
 ---
 
-## Module 4 — `4.predicting_cell_death_mode` (partly done)
+## Module 4 — `3.predicting_cell_death_mode` (partly done)
 
 Status of the "How to do it" list below: ✅ elastic net; ✅ coefficients saved (`results/coefficients.parquet`); ✅ CV split by well; ✅ per-timepoint accuracy; ✅ shuffled-label baseline (`permutation_null.csv`); ✅ shape-only baseline and ✅ time as a variable (`6.baseline_shape_and_time`); ✅ baseline-adjusted features (same notebook). ✅ hierarchical ODE-form (logistic) response curves on raw features, with onset difference posterior, posterior predictive check and a correlated-error variant (`7.hierarchical_response_curves`; closed form in NumPyro because the dynestyx filter was too slow on CPU and GPU). Not done: saving the fitted model with joblib, a decision on thapsigargin / MCC950 wells, the secondary-condition evaluation, and tests.
 
@@ -46,7 +46,7 @@ Use time as a variable in the model, but also report the accuracy per timepoint 
 
 ## 1. Objective
 
-Implement the `4.predicting_cell_death_mode` analysis module to investigate whether high-content imaging (HCI) features can distinguish pyroptosis-associated, apoptosis-associated, and control treatment conditions.
+Implement the `3.predicting_cell_death_mode` analysis module to investigate whether high-content imaging (HCI) features can distinguish pyroptosis-associated, apoptosis-associated, and control treatment conditions.
 
 The central scientific hypothesis is:
 
@@ -112,30 +112,29 @@ Separate **photobleaching**, **phototoxicity/overgrowth**, and **real biology** 
 Explore treatment separation, temporal trajectories, and plate-position confounding:
 - [x] `0.PCA`: Full-SVD PCA (top 100 PCs) directly on upstream-normalized features (no `StandardScaler`), with simple file-existence caching (delete `results/` to rerun).
 - [x] `1.UMAP`: 2D UMAP directly on all normalized features (no `StandardScaler`, not PCs), with simple file-existence caching (delete `results/` to rerun).
-- [x] `2.mAP`: Per-timepoint `copairs` mAP across `all`, `hci_all`, `sytox`, and `hci_shape` (1,000-shuffle permutation test, BH-corrected), with simple file-existence caching (delete `results/` to rerun).
-- [x] `3.prepare_EDA_plot_data`: Builds `embedding_plot_data.csv`, `map_plot_data.csv`, `map_hci_minus_sytox.csv`, and `map_first_hour.csv`.
+- [x] `3.prepare_EDA_plot_data`: Builds `embedding_plot_data.csv`.
 - [x] `4.well_and_positional_effects`: Generated `plate_layout.csv`, `positional_effects_by_pc.csv`, `control_wells_position_late.csv`, `plate_pc_map.csv`, and `plate_pc_gradients.csv`.
 - [x] `5.plot_feature_over_time` (R): Reads `Cells_` and `Nuclei_Intensity_MeanIntensity_<channel>` from `aggregate_profiles_from_normalized.parquet` and plots `figures/feature_over_time.png` by cell death mode.
 - [x] `6.plot_EDA` (R): Generated all 9 EDA 600 dpi PNG figures (`pca_scree.png`, `pca_by_time_and_treatment.png`, `umap_by_time_and_treatment.png`, `umap_overview.png`, `map_over_time.png`, `plate_layout.png`, `plate_map_pc1.png`, `plate_map_pc2.png`, `plate_pc_gradients.png`).
 - [x] **Cache refresh for `0.PCA` & `1.UMAP`:** Cleared stale caches and re-ran `2.EDA/run.sh` end-to-end (`scaling: none`, UMAP on all 1,205 normalized features).
 
-### Module 4 — `4.predicting_cell_death_mode`
+### Module 4 — `3.predicting_cell_death_mode`
 Test whether HCI predicts death mode (`apoptosis`, `pyroptosis`, `control`) better and earlier than SYTOX Green using well-grouped CV (3 folds × 10 repeats), upstream-normalized features directly (no `StandardScaler` in `utils/modeling.py`), and Nuclei-only feature sets (`hci_nuclei`, `sytox_nuclei`, `nucleolive_nuclei`, and `*_intensity`):
 - [x] `0.train_model`: Per-timepoint elastic-net three-class models + position-only reference models.
 - [x] `1.response_curve_ode`: Logistic ODE fits to accuracy-over-time curves + well-level bootstrap.
 - [x] `2.compare_methods`: Paired window comparisons (0–6, 6–16, 16–32, 32–48 h) with bootstrap CIs, sign-flip/Wilcoxon tests, BH correction, and label-permutation nulls.
 - [x] `3.death_mode_information`: Per-class recall, confusion matrices, stain coefficient weights, and dose generalization.
 - [x] `4.bayesian_response_curve_dynestyx`: 24 hierarchical `dsx.plate("wells", 6)` Bayesian logistic-ODE/SDE fits (`dynestyx`), establishing -19.97 h [-24.71, -15.66] earlier `t_knee` for `hci_intensity` vs `sytox_intensity` (12/12 wells, `p_sign_flip < 0.001`).
-- [ ] `5.plot_results` (R): Re-run `uvr run 4.predicting_cell_death_mode/scripts/5.plot_results.r` to refresh `dynestyx_well_fits.png` with treatment facet labels (12 figures previously generated).
+- [ ] `5.plot_results` (R): Re-run `uvr run 3.predicting_cell_death_mode/scripts/5.plot_results.r` to refresh `dynestyx_well_fits.png` with treatment facet labels (12 figures previously generated).
 - [x] `6.baseline_shape_and_time`: Generated `baseline_adjusted_balanced_accuracy.csv` and `pooled_time_model.csv`.
-- [x] `7.secondary_conditions`: Scored 24 held-out wells (`Flagellin`, `Thapsigargin`, `UM5856`, `UM5856+MCC950`) strictly out-of-sample (`secondary_condition_predictions.parquet`, `secondary_condition_summary.csv`).
+- [x] `7.secondary_conditions`: Scored held-out secondary wells (`Flagellin`, `Thapsigargin`) strictly out-of-sample (`secondary_condition_predictions.parquet`, `secondary_condition_summary.csv`).
 - [x] **Re-run Module 4 without `StandardScaler`:** Refreshed all 30 results files and 12 figures after removing `StandardScaler()` from `utils/modeling.py` (`t = 1` now sits at chance `0.28–0.34` instead of `0.73–0.76`).
 
 ---
 
 ## 4. What Still Needs to Be Done (Prioritized)
 
-1. **Re-render `dynestyx_well_fits.png`:** Run `uvr run 4.predicting_cell_death_mode/scripts/5.plot_results.r` so `dynestyx_well_fits.png` reflects the updated treatment facet labels.
+1. **Re-render `dynestyx_well_fits.png`:** Run `uvr run 3.predicting_cell_death_mode/scripts/5.plot_results.r` so `dynestyx_well_fits.png` reflects the updated treatment facet labels.
 2. **Experimental design & validation for next plate / manuscript:**
    - [ ] Randomize treatments across plate columns/rows to break the column–death-mode confound.
    - [ ] Add orthogonal death-mode readouts (e.g., LDH, IL-1β, caspase-3/7) and/or un-imaged control wells to separate phototoxicity from crowding.

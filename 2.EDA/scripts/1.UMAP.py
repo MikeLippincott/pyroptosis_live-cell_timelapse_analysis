@@ -4,9 +4,8 @@
 # # 1. UMAP
 # Calculate the UMAP embedding on all normalized features and save the coordinates.
 # 
-# UMAP is run directly on the normalized feature-selected profiles (same window and features as notebook 0), one point per
-# **well × timepoint**. UMAP is for *looking*: distances and cluster sizes in it are not quantitative, and it is not used
-# for any test. The quantitative result for separation is the mAP in notebook 2.
+# UMAP is run directly on the upstream-normalized feature-selected profiles (same window and features as notebook 0), one point per
+# **well × timepoint**. UMAP is for *looking*: distances and cluster sizes in it are not quantitative.
 # 
 
 # In[ ]:

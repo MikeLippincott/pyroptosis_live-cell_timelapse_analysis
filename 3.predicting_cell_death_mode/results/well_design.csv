@@ -1,0 +1,17 @@
+Metadata_Well,treatment_class,condition,dose,dose_unit,plate_row,plate_col
+B2,control,DMSO,0.15,%,2,2
+F4,control,DMSO,0.15,%,6,4
+G3,pyroptosis,Nigericin+LPS 5 uM,5.0,uM,7,3
+H3,pyroptosis,Nigericin+LPS 5 uM,5.0,uM,8,3
+I2,apoptosis,Staurosporine 1 uM,1.0,uM,9,2
+I3,pyroptosis,Nigericin+LPS 5 uM,5.0,uM,9,3
+J2,apoptosis,Staurosporine 1 uM,1.0,uM,10,2
+J3,pyroptosis,Nigericin+LPS 3 uM,3.0,uM,10,3
+K2,apoptosis,Staurosporine 1 uM,1.0,uM,11,2
+K3,pyroptosis,Nigericin+LPS 3 uM,3.0,uM,11,3
+L2,apoptosis,Staurosporine 0.1 uM,0.1,uM,12,2
+L3,pyroptosis,Nigericin+LPS 3 uM,3.0,uM,12,3
+M2,apoptosis,Staurosporine 0.1 uM,0.1,uM,13,2
+M3,control,DMSO,0.15,%,13,3
+M4,control,DMSO,0.15,%,13,4
+N2,apoptosis,Staurosporine 0.1 uM,0.1,uM,14,2

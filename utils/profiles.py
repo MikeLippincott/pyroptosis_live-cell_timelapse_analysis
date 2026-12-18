@@ -103,6 +103,8 @@ def label_treatments(meta: pd.DataFrame) -> pd.DataFrame:
         "Nigericin+LPS": "pyroptosis",
         "Staurosporine": "apoptosis",
         "DMSO": "control",
+        "Flagellin": "pyroptosis",
+        "Thapsigargin": "apoptosis",
     }
     out["treatment_class"] = out["treatment"].map(class_map).fillna("unassigned")
     out["role"] = np.where(out["treatment_class"].eq("unassigned"), "secondary", "primary")
