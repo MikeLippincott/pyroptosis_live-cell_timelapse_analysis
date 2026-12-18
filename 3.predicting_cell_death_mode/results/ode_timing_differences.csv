@@ -1,0 +1,49 @@
+comparison,target,metric,method_a,method_b,observed_diff_hours,ci_low,ci_high,share_a_earlier,n_pairs
+1a nuclei profile: HCI vs SYTOX,balanced accuracy,t_knee,hci_nuclei,sytox_nuclei,-13.325585212445791,-17.548273014805474,2.4555804893925,0.964964964964965,999
+1a nuclei profile: HCI vs SYTOX,balanced accuracy,t_mid,hci_nuclei,sytox_nuclei,-10.21876711769672,-11.576242265928867,0.10086710987518384,0.9719719719719719,999
+1a nuclei profile: HCI vs SYTOX,balanced accuracy,t_90,hci_nuclei,sytox_nuclei,-5.0353234472228285,-8.500435930354369,2.383520750663936,0.918918918918919,999
+1a nuclei profile: HCI vs SYTOX,apoptosis,t_knee,hci_nuclei,sytox_nuclei,-18.336308200197507,-28.573509553424465,-8.879294654509778,0.996,1000
+1a nuclei profile: HCI vs SYTOX,apoptosis,t_mid,hci_nuclei,sytox_nuclei,-12.164712816425178,-13.602315575755314,-4.3436278473356476,0.994,1000
+1a nuclei profile: HCI vs SYTOX,apoptosis,t_90,hci_nuclei,sytox_nuclei,-1.8679667395280362,-8.853249623548754,20.445858254630927,0.607,1000
+1a nuclei profile: HCI vs SYTOX,control,t_knee,hci_nuclei,sytox_nuclei,-15.539571279818656,-22.815242581047773,25.283458435195147,0.8178947368421052,950
+1a nuclei profile: HCI vs SYTOX,control,t_mid,hci_nuclei,sytox_nuclei,-10.624232869082443,-20.372860512847225,8.72752567094705,0.8347368421052631,950
+1a nuclei profile: HCI vs SYTOX,control,t_90,hci_nuclei,sytox_nuclei,-2.4234373939853953,-75.45336039753239,12.731426627658928,0.8357894736842105,950
+1a nuclei profile: HCI vs SYTOX,pyroptosis,t_knee,hci_nuclei,sytox_nuclei,-3.5951557307236692,-6.995533851967799,6.920467135499536,0.521,1000
+1a nuclei profile: HCI vs SYTOX,pyroptosis,t_mid,hci_nuclei,sytox_nuclei,-2.5707280486319584,-5.715822584198418,4.874849646320415,0.489,1000
+1a nuclei profile: HCI vs SYTOX,pyroptosis,t_90,hci_nuclei,sytox_nuclei,-0.8615635521423766,-3.532921823769844,4.162538970453837,0.543,1000
+1b intensity only: HCI vs SYTOX,balanced accuracy,t_knee,hci_intensity,sytox_intensity,-6.24341928060797,-23.254527380850554,-0.7227239772841721,0.989,1000
+1b intensity only: HCI vs SYTOX,balanced accuracy,t_mid,hci_intensity,sytox_intensity,-6.769770038624753,-16.24062349165487,-2.3798061199076557,0.997,1000
+1b intensity only: HCI vs SYTOX,balanced accuracy,t_90,hci_intensity,sytox_intensity,-7.64793844819544,-18.34106862171722,4.155266070203454,0.938,1000
+1b intensity only: HCI vs SYTOX,apoptosis,t_knee,hci_intensity,sytox_intensity,2.4397279274024104,-6.4070764900243,7.086586807751078,0.202,1000
+1b intensity only: HCI vs SYTOX,apoptosis,t_mid,hci_intensity,sytox_intensity,-0.01650918689382408,-11.67736322944536,1.6104985528828677,0.64,1000
+1b intensity only: HCI vs SYTOX,apoptosis,t_90,hci_intensity,sytox_intensity,-4.114517610624915,-24.72341424661221,3.6504729241654243,0.845,1000
+1b intensity only: HCI vs SYTOX,control,t_knee,hci_intensity,sytox_intensity,-12.142624845474584,-12.818563860887501,6.962643016624835,0.702,1000
+1b intensity only: HCI vs SYTOX,control,t_mid,hci_intensity,sytox_intensity,-13.334830460522115,-13.459135471844029,6.277136245570745,0.716,1000
+1b intensity only: HCI vs SYTOX,control,t_90,hci_intensity,sytox_intensity,-15.323917191948748,-16.462705293312833,5.133430768260521,0.925,1000
+1b intensity only: HCI vs SYTOX,pyroptosis,t_knee,hci_intensity,sytox_intensity,-8.852227277550888,-9.545432714178746,16.312362056406997,0.868,1000
+1b intensity only: HCI vs SYTOX,pyroptosis,t_mid,hci_intensity,sytox_intensity,-8.63526777851514,-9.692063504635946,0.7330561358301817,0.962,1000
+1b intensity only: HCI vs SYTOX,pyroptosis,t_90,hci_intensity,sytox_intensity,-8.273290569766814,-32.963912358787425,-0.944663447321217,0.993,1000
+1c nuclei profile: NucleoLive vs SYTOX,balanced accuracy,t_knee,nucleolive_nuclei,sytox_nuclei,-7.166277077276549,-10.066168234743962,6.00173986906556,0.963963963963964,999
+1c nuclei profile: NucleoLive vs SYTOX,balanced accuracy,t_mid,nucleolive_nuclei,sytox_nuclei,-6.986055103129249,-9.320777768376166,1.4138836719214176,0.970970970970971,999
+1c nuclei profile: NucleoLive vs SYTOX,balanced accuracy,t_90,nucleolive_nuclei,sytox_nuclei,-6.685371116270476,-9.275415424510632,-3.9267557869553182,0.998998998998999,999
+1c nuclei profile: NucleoLive vs SYTOX,apoptosis,t_knee,nucleolive_nuclei,sytox_nuclei,-8.654893551051384,-14.454058213888741,-5.755880817287589,0.995,1000
+1c nuclei profile: NucleoLive vs SYTOX,apoptosis,t_mid,nucleolive_nuclei,sytox_nuclei,-8.04805414838688,-12.182001593713256,-5.583300761255179,0.998,1000
+1c nuclei profile: NucleoLive vs SYTOX,apoptosis,t_90,nucleolive_nuclei,sytox_nuclei,-7.035597749329652,-10.636186540516693,-4.0901284239870135,0.997,1000
+1c nuclei profile: NucleoLive vs SYTOX,control,t_knee,nucleolive_nuclei,sytox_nuclei,-11.84218976421596,-18.863014822977988,27.757261911784642,0.8336842105263158,950
+1c nuclei profile: NucleoLive vs SYTOX,control,t_mid,nucleolive_nuclei,sytox_nuclei,-11.141717276285583,-21.38226551083838,3.8038866550244714,0.8789473684210526,950
+1c nuclei profile: NucleoLive vs SYTOX,control,t_90,nucleolive_nuclei,sytox_nuclei,-9.973042583022904,-87.10741171298724,2.210467913829591,0.9368421052631579,950
+1c nuclei profile: NucleoLive vs SYTOX,pyroptosis,t_knee,nucleolive_nuclei,sytox_nuclei,-6.254220298214607,-7.715206261518253,7.4890544962878876,0.543,1000
+1c nuclei profile: NucleoLive vs SYTOX,pyroptosis,t_mid,nucleolive_nuclei,sytox_nuclei,-4.396698779493585,-6.018082928555945,5.918348521679669,0.503,1000
+1c nuclei profile: NucleoLive vs SYTOX,pyroptosis,t_90,nucleolive_nuclei,sytox_nuclei,-1.29759292091219,-4.037467386375258,5.617129965578909,0.516,1000
+1d intensity only: NucleoLive vs SYTOX,balanced accuracy,t_knee,nucleolive_intensity,sytox_intensity,-7.933897008419224,-13.049744853050345,-4.160751735883603,1.0,1000
+1d intensity only: NucleoLive vs SYTOX,balanced accuracy,t_mid,nucleolive_intensity,sytox_intensity,-10.087841274782164,-14.493217229658788,-6.736671529936979,1.0,1000
+1d intensity only: NucleoLive vs SYTOX,balanced accuracy,t_90,nucleolive_intensity,sytox_intensity,-13.681501551482162,-23.551590915614565,-6.495703914106878,1.0,1000
+1d intensity only: NucleoLive vs SYTOX,apoptosis,t_knee,nucleolive_intensity,sytox_intensity,-2.5273675531381423,-12.465199746382616,3.262403924999801,0.863,1000
+1d intensity only: NucleoLive vs SYTOX,apoptosis,t_mid,nucleolive_intensity,sytox_intensity,-3.930040289295346,-18.40012087277456,-0.3097144050050369,0.984,1000
+1d intensity only: NucleoLive vs SYTOX,apoptosis,t_90,nucleolive_intensity,sytox_intensity,-6.2702722868714975,-31.796456105694187,-0.8455626525475546,0.988,1000
+1d intensity only: NucleoLive vs SYTOX,control,t_knee,nucleolive_intensity,sytox_intensity,2.2420611792743124,-25.027866191368105,8.108888208615292,0.468187274909964,833
+1d intensity only: NucleoLive vs SYTOX,control,t_mid,nucleolive_intensity,sytox_intensity,0.446804074848675,-13.65470248765777,11.708643598324574,0.46338535414165666,833
+1d intensity only: NucleoLive vs SYTOX,control,t_90,nucleolive_intensity,sytox_intensity,-2.548419266529457,-14.74323709632857,36.928755480926554,0.6074429771908764,833
+1d intensity only: NucleoLive vs SYTOX,pyroptosis,t_knee,nucleolive_intensity,sytox_intensity,-9.831914764136693,-10.84132232764512,15.376515381701811,0.889,1000
+1d intensity only: NucleoLive vs SYTOX,pyroptosis,t_mid,nucleolive_intensity,sytox_intensity,-10.02305365092975,-11.253111984801974,0.9672521069175933,0.973,1000
+1d intensity only: NucleoLive vs SYTOX,pyroptosis,t_90,nucleolive_intensity,sytox_intensity,-10.341951514503867,-34.899290155811116,-2.320894823185468,0.991,1000
